@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShieldPerp · One-Click pm-AMM Event Hedging for Solana Perp Traders</title>
+  <script src="https://unpkg.com/@solana/web3.js@1.95.4/lib/index.iife.min.js"></script>
+  <style>
+    :root {
+      --bg-obsidian: #04070d;
+      --bg-tray: #080c14;
+      --surface-top: #141a24;
+      --surface-bottom: #0c1018;
+      --border-steel: #253041;
+      --border-bright: #37475e;
+      --text-primary: #eef2f7;
+      --text-secondary: #9aa7b8;
+      --text-muted: #64748b;
+      --emerald: #10b981;
+      --emerald-dim: rgba(16, 185, 129, 0.14);
+      --cyan: #38bdf8;
+      --cyan-dim: rgba(56, 189, 248, 0.14);
+      --amber: #f59e0b;
+      --amber-dim: rgba(245, 158, 11, 0.14);
+      --danger: #ef4444;
+      --danger-dim: rgba(239, 68, 68, 0.14);
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% 0%, #0d1522 0%, var(--bg-obsidian) 60%);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      line-height: 1.45;
+    }
+
+    .container { max-width: 1280px; margin: 0 auto; padding: 18px 22px 48px; }
+
+    .titanium-card {
+      background: linear-gradient(180deg, var(--surface-top) 0%, var(--surface-bottom) 100%);
+      border: 1px solid var(--border-steel);
+      border-radius: var(--radius-lg);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .recessed-tray {
+      background: var(--bg-tray);
+      border: 1px solid #192230;
+      border-radius: var(--radius-md);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 20px;
+      margin-bottom: 18px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, #1f2937, #0b111c);
+      border: 1px solid var(--border-bright);
+      display: grid; place-items: center;
+      font-weight: 800; color: var(--cyan); font-size: 16px;
+      letter-spacing: -0.02em;
+    }
+    .brand h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+    .brand p { font-size: 12px; color: var(--text-secondary); }
+
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 11px; border-radius: 999px;
+      font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border-steel);
+      background: #0b1019; color: var(--text-secondary);
+    }
+    .pill.live { border-color: rgba(16, 185, 129, 0.45); color: var(--emerald); background: var(--emerald-dim); }
+    .pill.warn { border-color: rgba(245, 158, 11, 0.45); color: var(--amber); background: var(--amber-dim); }
+
+    .btn {
+      cursor: pointer; border: 1px solid var(--border-bright);
+      background: linear-gradient(180deg, #1d2635 0%, #111824 100%);
+      color: var(--text-primary); font-weight: 600; font-size: 13px;
+      padding: 9px 14px; border-radius: 9px;
+      transition: border-color 0.15s, transform 0.08s;
+      display: inline-flex; align-items: center; gap: 7px;
+    }
+    .btn:hover { border-color: var(--cyan); }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary {
+      background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
+      border-color: #38bdf8; color: #03101a; font-weight: 700;
+      padding: 13px 18px; font-size: 14px; width: 100%; justify-content: center;
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-world {
+      border-color: rgba(16, 185, 129, 0.5);
+      background: linear-gradient(180deg, #132a22 0%, #0c1a16 100%);
+      color: #6ee7b7;
+    }
+
+    /* Pyth Feed Ribbon */
+    .oracle-strip {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px; margin-bottom: 18px;
+    }
+    .oracle-tile { padding: 11px 14px; display: flex; justify-content: space-between; align-items: center; }
+    .oracle-sym { font-size: 12px; font-weight: 700; color: var(--text-secondary); }
+    .oracle-px { font-family: var(--font-mono); font-size: 15px; font-weight: 700; }
+    .oracle-meta { font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+
+    /* Main Grid */
+    .main-grid {
+      display: grid; grid-template-columns: 410px 1fr; gap: 18px; align-items: start;
+    }
+    @media (max-width: 980px) { .main-grid { grid-template-columns: 1fr; } }
+
+    .panel { padding: 18px; }
+    .panel-title {
+      font-size: 14px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--text-secondary);
+      margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center;
+    }
+
+    .preset-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .preset-btn {
+      padding: 8px 6px; border-radius: 8px; border: 1px solid var(--border-steel);
+      background: var(--bg-tray); color: var(--text-secondary); font-size: 11.5px;
+      font-weight: 600; cursor: pointer; text-align: center;
+    }
+    .preset-btn.active { border-color: var(--cyan); color: var(--text-primary); background: var(--cyan-dim); }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-bottom: 14px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { font-size: 11.5px; color: var(--text-secondary); font-weight: 600; }
+
+    /* Custom Dark Gunmetal Inputs */
+    .steel-input, .steel-select {
+      width: 100%; padding: 9px 11px; border-radius: 8px;
+      border: 1px solid var(--border-steel); background: var(--bg-tray);
+      color: var(--text-primary); font-family: var(--font-mono); font-size: 13px;
+      outline: none; appearance: none;
+    }
+    .steel-input:focus, .steel-select:focus { border-color: var(--cyan); }
+
+    .seg-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; }
+    .seg-btn {
+      border: none; border-radius: 6px; padding: 7px; font-size: 12px; font-weight: 700;
+      cursor: pointer; background: transparent; color: var(--text-secondary);
+    }
+    .seg-btn.active-long { background: var(--emerald-dim); color: var(--emerald); border: 1px solid rgba(16, 185, 129, 0.45); }
+    .seg-btn.active-short { background: var(--danger-dim); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.45); }
+
+    /* Comparison Cards */
+    .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+    @media (max-width: 680px) { .compare-grid { grid-template-columns: 1fr; } }
+
+    .compare-card { padding: 15px; border-radius: 12px; }
+    .compare-card.unshielded { background: rgba(239, 68, 68, 0.06); border: 1px solid rgba(239, 68, 68, 0.32); }
+    .compare-card.shielded { background: rgba(16, 185, 129, 0.07); border: 1px solid rgba(16, 185, 129, 0.38); }
+    .compare-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; margin-bottom: 6px; }
+    .compare-big { font-family: var(--font-mono); font-size: 24px; font-weight: 800; margin-bottom: 4px; }
+    .compare-sub { font-size: 12px; color: var(--text-secondary); }
+
+    .kpi-strip {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px;
+    }
+    @media (max-width: 760px) { .kpi-strip { grid-template-columns: repeat(2, 1fr); } }
+    .kpi-box { padding: 10px 12px; }
+    .kpi-k { font-size: 11px; color: var(--text-muted); text-transform: uppercase; }
+    .kpi-v { font-family: var(--font-mono); font-size: 14px; font-weight: 700; margin-top: 3px; }
+
+    .canvas-wrap { position: relative; padding: 14px; margin-bottom: 14px; }
+    canvas { width: 100%; height: 260px; display: block; }
+
+    .receipt-box {
+      padding: 13px 15px; font-family: var(--font-mono); font-size: 12px;
+      color: var(--text-secondary); display: none; margin-top: 12px;
+    }
+    .receipt-box.show { display: block; }
+    .receipt-box a { color: var(--cyan); text-decoration: none; }
+    .receipt-box a:hover { text-decoration: underline; }
+
+    .judge-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px; margin-top: 16px;
+    }
+    .judge-badge { padding: 11px 13px; font-size: 12px; }
+    .judge-badge strong { color: var(--text-primary); display: block; margin-bottom: 2px; }
+    .judge-badge span { color: var(--text-secondary); }
+
+    details summary {
+      cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--cyan);
+      padding: 8px 0; user-select: none;
+    }
+    .rpc-bar { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+    .rpc-bar input { flex: 1; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Top Header -->
+    <header class="titanium-card topbar">
+      <div class="brand">
+        <div class="brand-icon">SP</div>
+        <div>
+          <h1>ShieldPerp</h1>
+          <p>One-Click Event Hedging for Solana Perp Traders · Powered by PredictSpark pm-AMM</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <span id="rpcPill" class="pill live">Devnet · OrbitFlare Ready</span>
+        <button id="worldBtn" class="btn btn-world" onclick="toggleWorldId()">
+          <span id="worldDot">○</span> World ID: <span id="worldText">Verify Human (0 bps Fee)</span>
+        </button>
+        <button id="walletBtn" class="btn" onclick="connectWallet()">
+          Connect Solflare / Phantom
+        </button>
+      </div>
+    </header>
+
+    <!-- Live Pyth Hermes Price Strip -->
+    <section class="oracle-strip">
+      <div class="titanium-card oracle-tile">
+        <div>
+          <div class="oracle-sym">SOL / USD · Pyth Hermes</div>
+          <div id="pyth-SOL-meta" class="oracle-meta">Loading live feed...</div>
+        </div>
+        <div id="pyth-SOL-px" class="oracle-px">$--.--</div>
+      </div>
+      <div class="titanium-card oracle-tile">
+        <div>
+          <div class="oracle-sym">BTC / USD · Pyth Hermes</div>
+          <div id="pyth-BTC-meta" class="oracle-meta">Loading live feed...</div>
+        </div>
+        <div id="pyth-BTC-px" class="oracle-px">$--.--</div>
+      </div>
+      <div class="titanium-card oracle-tile">
+        <div>
+          <div class="oracle-sym">ETH / USD · Pyth Hermes</div>
+          <div id="pyth-ETH-meta" class="oracle-meta">Loading live feed...</div>
+        </div>
+        <div id="pyth-ETH-px" class="oracle-px">$--.--</div>
+      </div>
+    </section>
+
+    <!-- Main Single-Wedge Workbench -->
+    <div class="main-grid">
+      <!-- Left: 1-Click Perp Hedge Configurator -->
+      <section class="titanium-card panel">
+        <div class="panel-title">
+          <span>1. Your Perp Position</span>
+          <span id="feeBadge" class="pill warn">30 bps Std Fee</span>
+        </div>
+
+        <div class="preset-row">
+          <button class="preset-btn active" onclick="applyPreset('SOL', 1000, 10, 50, true, 8, this)">SOL 10x Long</button>
+          <button class="preset-btn" onclick="applyPreset('BTC', 2500, 20, 110, true, 5, this)">BTC 20x Long</button>
+          <button class="preset-btn" onclick="applyPreset('ETH', 1500, 10, 75, false, 8, this)">ETH 10x Short</button>
+        </div>
+
+        <div class="form-grid">
+          <div class="field full">
+            <label>Direction</label>
+            <div class="recessed-tray seg-toggle">
+              <button id="btnLong" class="seg-btn active-long" onclick="setDirection(true)">LONG PERP (Crash Shield)</button>
+              <button id="btnShort" class="seg-btn" onclick="setDirection(false)">SHORT PERP (Squeeze Shield)</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Perp Entry Price ($)</label>
+            <input id="entryPrice" class="steel-input" type="number" step="0.01" value="200" oninput="refreshQuote()" />
+          </div>
+          <div class="field">
+            <label>Live Oracle Mark ($)</label>
+            <input id="markPrice" class="steel-input" type="number" step="0.01" value="198.40" oninput="refreshQuote()" />
+          </div>
+
+          <div class="field">
+            <label>Perp Margin ($)</label>
+            <input id="perpCollateral" class="steel-input" type="number" step="50" value="1000" oninput="refreshQuote()" />
+          </div>
+          <div class="field">
+            <label>Leverage (1x–50x)</label>
+            <input id="leverageX" class="steel-input" type="number" min="1" max="50" value="10" oninput="refreshQuote()" />
+          </div>
+
+          <div class="field">
+            <label>pm-AMM Shield Spend ($)</label>
+            <input id="hedgeUsdc" class="steel-input" type="number" min="5" step="5" value="50" oninput="refreshQuote()" />
+          </div>
+          <div class="field">
+            <label>Event Trigger Move (%)</label>
+            <input id="triggerDrop" class="steel-input" type="number" min="2" max="40" step="1" value="8" oninput="refreshQuote()" />
+          </div>
+
+          <div class="field full">
+            <label>Macro Event Horizon τ (Hours to Expiry)</label>
+            <select id="tauHours" class="steel-select" onchange="refreshQuote()">
+              <option value="24">24 Hours (Full Event Window · τ = 1.00)</option>
+              <option value="12">12 Hours (Intraday Macro · τ = 0.50)</option>
+              <option value="4">4 Hours (FOMC / CPI Print · τ = 0.17)</option>
+              <option value="1">1 Hour (Pre-Settlement Crunch · τ = 0.04)</option>
+            </select>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" onclick="executeOneClickHedge()">
+          Hedge My Perp · Lock pm-AMM Shield
+        </button>
+
+        <div id="receiptBox" class="recessed-tray receipt-box"></div>
+
+        <details style="margin-top: 12px;">
+          <summary>Advanced: OrbitFlare RPC & Program Config</summary>
+          <div class="recessed-tray" style="padding: 10px;">
+            <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 5px;">
+              Anchor Program ID: <span id="programIdText" style="font-family: var(--font-mono); color: var(--text-primary);">ShLd111...</span>
+            </div>
+            <div class="rpc-bar">
+              <input id="customRpcInput" class="steel-input" placeholder="https://api.devnet.solana.com (or OrbitFlare Free RPC URL)" />
+              <button class="btn" onclick="applyCustomRpc()">Set RPC</button>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <!-- Right: Clear Liquidation Shield Visual Comparison -->
+      <section class="titanium-card panel">
+        <div class="panel-title">
+          <span>2. Without Shield vs With pm-AMM Shield</span>
+          <span id="impliedProbPill" class="pill">Event Prob: 50.0%</span>
+        </div>
+
+        <div class="compare-grid">
+          <div class="compare-card unshielded">
+            <div class="compare-label" style="color: var(--danger);">Unshielded Perp Position</div>
+            <div id="unshieldedLiq" class="compare-big">$182.00</div>
+            <div id="unshieldedSub" class="compare-sub">Position liquidated if spot drops -9.0%</div>
+          </div>
+
+          <div class="compare-card shielded">
+            <div class="compare-label" style="color: var(--emerald);">With PredictSpark pm-AMM Shield</div>
+            <div id="shieldedLiq" class="compare-big">$181.03</div>
+            <div id="shieldedSub" class="compare-sub">+$99.50 crash payout saves margin on -8% shock</div>
+          </div>
+        </div>
+
+        <div class="kpi-strip">
+          <div class="recessed-tray kpi-box">
+            <div class="kpi-k">pm-AMM Shares</div>
+            <div id="kpiShares" class="kpi-v">99.50 YES</div>
+          </div>
+          <div class="recessed-tray kpi-box">
+            <div class="kpi-k">Avg Share Price</div>
+            <div id="kpiPrice" class="kpi-v">$0.5025</div>
+          </div>
+          <div class="recessed-tray kpi-box">
+            <div class="kpi-k">Eff. Liquidity L√τ</div>
+            <div id="kpiLiquidity" class="kpi-v">$10,000</div>
+          </div>
+          <div class="recessed-tray kpi-box">
+            <div class="kpi-k">Protocol Fee</div>
+            <div id="kpiFee" class="kpi-v">$0.15 (30 bps)</div>
+          </div>
+        </div>
+
+        <div class="recessed-tray canvas-wrap">
+          <div style="display:flex; justify-content:space-between; font-size:11.5px; color:var(--text-secondary); margin-bottom:8px;">
+            <span>Account Equity Across -20% to +20% Shock Scenarios</span>
+            <span><span style="color:#ef4444;">■ Unshielded</span> &nbsp; <span style="color:#10b981;">■ With pm-AMM Shield</span></span>
+          </div>
+          <canvas id="shockCanvas" width="760" height="260"></canvas>
+        </div>
+
+        <details>
+          <summary>How PredictSpark's pm-AMM Invariant & World ID Work Under the Hood</summary>
+          <div class="recessed-tray" style="padding: 12px; font-size: 12.5px; color: var(--text-secondary);">
+            <p style="margin-bottom: 6px;">
+              • <strong>PredictSpark pm-AMM:</strong> Computes deterministic fixed-point implied probability
+              <code style="color:var(--cyan)">Φ((y - x) / (L√τ))</code> on-chain in Anchor (no floating point), automatically narrowing spread sensitivity toward expiry without LVR bleed.
+            </p>
+            <p style="margin-bottom: 6px;">
+              • <strong>Why Solana (400ms slots & sub-cent fees):</strong> Rebalancing an inverse binary prediction hedge alongside an orderbook Perp (like Phoenix) requires atomic single-slot execution under $0.001 so small $25–$100 hedges stay profitable.
+            </p>
+            <p>
+              • <strong>World ID + Solflare:</strong> Proof-of-Personhood nullifier hashes stored inside each <code style="color:var(--cyan)">PerpHedgeReceipt</code> PDA unlock a <strong>0 bps fee tier</strong> against sybil farming, signed in one Solflare/Phantom prompt.
+            </p>
+          </div>
+        </details>
+      </section>
+    </div>
+
+    <!-- Judge Alignment Footer -->
+    <section class="judge-grid">
+      <div class="titanium-card judge-badge">
+        <strong>PredictSpark · pm-AMM</strong>
+        <span>Deterministic Rust SBF Gaussian AMM L√(T - t) protecting LPs & Perps.</span>
+      </div>
+      <div class="titanium-card judge-badge">
+        <strong>Phoenix · Orderbook Perps</strong>
+        <span>One-click binary shield built around leveraged Solana orderbook exposure.</span>
+      </div>
+      <div class="titanium-card judge-badge">
+        <strong>Solflare · 1-Click UX</strong>
+        <span>Crystal-clear liquidation diff preview + Borsh PDA receipt signing.</span>
+      </div>
+      <div class="titanium-card judge-badge">
+        <strong>World · Verified Human</strong>
+        <span>0 bps fee waiver & sybil-resistant nullifier tracking via World ID.</span>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const state = {
+      isLong: true,
+      worldVerified: false,
+      worldNullifierHex: "0".repeat(64),
+      walletPubkey: null,
+      walletProvider: null,
+      programId: "ShLd111111111111111111111111111111111111111",
+      rpcUrl: "https://api.devnet.solana.com",
+      latestCurve: null,
+    };
+
+    async function loadConfigAndPrices() {
+      try {
+        const cfgRes = await fetch("/api/config");
+        const cfg = await cfgRes.json();
+        state.programId = cfg.program_id;
+        state.rpcUrl = cfg.default_rpc_url;
+        document.getElementById("programIdText").textContent = cfg.program_id;
+        document.getElementById("customRpcInput").value = cfg.default_rpc_url;
+      } catch (e) {}
+
+      try {
+        const pxRes = await fetch("/api/pyth/prices");
+        const data = await pxRes.json();
+        const feeds = data.feeds || {};
+        for (const [key, domKey] of [["SOL/USD", "SOL"], ["BTC/USD", "BTC"], ["ETH/USD", "ETH"]]) {
+          const f = feeds[key];
+          if (!f) continue;
+          document.getElementById(`pyth-${domKey}-px`).textContent = `$${Number(f.price_usd).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+          document.getElementById(`pyth-${domKey}-meta`).textContent = `${f.source} · age ${f.age_sec}s`;
+        }
+        if (feeds["SOL/USD"]) {
+          document.getElementById("entryPrice").value = Number(feeds["SOL/USD"].price_usd).toFixed(2);
+          document.getElementById("markPrice").value = Number(feeds["SOL/USD"].price_usd).toFixed(2);
+        }
+      } catch (e) {}
+      refreshQuote();
+    }
+
+    function applyPreset(sym, collateral, lev, hedge, isLong, dropPct, btnEl) {
+      document.querySelectorAll(".preset-btn").forEach((b) => b.classList.remove("active"));
+      if (btnEl) btnEl.classList.add("active");
+      const pxText = document.getElementById(`pyth-${sym}-px`).textContent.replace(/[^0-9.]/g, "");
+      const livePx = parseFloat(pxText) || (sym === "BTC" ? 96250 : sym === "ETH" ? 3480 : 200);
+      document.getElementById("entryPrice").value = livePx.toFixed(2);
+      document.getElementById("markPrice").value = livePx.toFixed(2);
+      document.getElementById("perpCollateral").value = collateral;
+      document.getElementById("leverageX").value = lev;
+      document.getElementById("hedgeUsdc").value = hedge;
+      document.getElementById("triggerDrop").value = dropPct;
+      setDirection(isLong);
+    }
+
+    function setDirection(isLong) {
+      state.isLong = isLong;
+      const bL = document.getElementById("btnLong");
+      const bS = document.getElementById("btnShort");
+      bL.className = isLong ? "seg-btn active-long" : "seg-btn";
+      bS.className = !isLong ? "seg-btn active-short" : "seg-btn";
+      refreshQuote();
+    }
+
+    async function toggleWorldId() {
+      const addr = state.walletPubkey || "DemoTrader1111111111111111111111111111111";
+      if (!state.worldVerified) {
+        const res = await fetch("/api/world-id/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ wallet_address: addr, proof_mode: "world_id_demo" }),
+        });
+        const data = await res.json();
+        state.worldVerified = true;
+        state.worldNullifierHex = data.world_nullifier_hex;
+        document.getElementById("worldDot").textContent = "✓";
+        document.getElementById("worldText").textContent = "Verified Human (0 bps)";
+        document.getElementById("feeBadge").textContent = "0 bps World ID Perk";
+        document.getElementById("feeBadge").className = "pill live";
+      } else {
+        state.worldVerified = false;
+        state.worldNullifierHex = "0".repeat(64);
+        document.getElementById("worldDot").textContent = "○";
+        document.getElementById("worldText").textContent = "Verify Human (0 bps Fee)";
+        document.getElementById("feeBadge").textContent = "30 bps Std Fee";
+        document.getElementById("feeBadge").className = "pill warn";
+      }
+      refreshQuote();
+    }
+
+    async function connectWallet() {
+      const provider = window.solflare || window.solana;
+      if (provider) {
+        try {
+          await provider.connect();
+          state.walletProvider = provider;
+          state.walletPubkey = provider.publicKey.toString();
+          document.getElementById("walletBtn").textContent =
+            `${state.walletPubkey.slice(0, 4)}...${state.walletPubkey.slice(-4)} (Connected)`;
+          return;
+        } catch (err) {
+          console.warn("Wallet connect declined:", err);
+        }
+      }
+      state.walletPubkey = "DemoSolflareTrdr111111111111111111111111111";
+      document.getElementById("walletBtn").textContent = "Demo Wallet Mode (Install Solflare)";
+    }
+
+    function applyCustomRpc() {
+      const val = document.getElementById("customRpcInput").value.trim();
+      if (!val) return;
+      state.rpcUrl = val;
+      const isOrbit = val.toLowerCase().includes("orbit");
+      document.getElementById("rpcPill").textContent = isOrbit ? "Devnet · OrbitFlare Custom RPC" : "Devnet · Custom RPC Active";
+    }
+
+    function readInputs() {
+      return {
+        entry_price_usd: parseFloat(document.getElementById("entryPrice").value) || 200,
+        mark_price_usd: parseFloat(document.getElementById("markPrice").value) || 198.4,
+        perp_collateral_usd: parseFloat(document.getElementById("perpCollateral").value) || 1000,
+        leverage_x: parseInt(document.getElementById("leverageX").value, 10) || 10,
+        hedge_usdc: parseFloat(document.getElementById("hedgeUsdc").value) || 50,
+        is_long_perp: state.isLong,
+        world_human_verified: state.worldVerified,
+        tau_hours: parseFloat(document.getElementById("tauHours").value) || 24,
+        liquidity_l_usd: 10000,
+        trigger_drop_pct: parseFloat(document.getElementById("triggerDrop").value) || 8,
+      };
+    }
+
+    async function refreshQuote() {
+      const payload = readInputs();
+      try {
+        const res = await fetch("/api/pm-amm/simulate-crash", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        const q = data.quote;
+        state.latestCurve = data;
+
+        document.getElementById("unshieldedLiq").textContent = `$${q.unshielded_liq_price_usd.toLocaleString()}`;
+        const liqPct = ((0.9 / Math.max(1, q.leverage_x)) * 100).toFixed(1);
+        document.getElementById("unshieldedSub").textContent =
+          `Margin wiped if spot moves ${q.is_long_perp ? "-" : "+"}${liqPct}%`;
+
+        document.getElementById("shieldedLiq").textContent = `$${q.shielded_liq_price_usd.toLocaleString()}`;
+        document.getElementById("shieldedSub").textContent =
+          `+$${q.max_payout_usd.toFixed(2)} payout triggers @ ${q.is_long_perp ? "-" : "+"}${q.trigger_drop_pct}% ($${q.trigger_price_usd}) · +${q.liq_buffer_extension_pct}% buffer`;
+
+        document.getElementById("impliedProbPill").textContent = `Event Prob: ${(q.implied_prob * 100).toFixed(1)}%`;
+        document.getElementById("kpiShares").textContent = `${q.pm_shares_out.toFixed(2)} ${q.is_long_perp ? "YES" : "NO"}`;
+        document.getElementById("kpiPrice").textContent = `$${q.avg_share_price_usd.toFixed(4)}`;
+        document.getElementById("kpiLiquidity").textContent = `$${Math.round(q.effective_liquidity_l_usd).toLocaleString()}`;
+        document.getElementById("kpiFee").textContent = `$${q.protocol_fee_usd.toFixed(2)} (${q.fee_bps} bps)`;
+
+        drawCurve(data.curve, q.perp_collateral_usd);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function drawCurve(curve, initialCollateral) {
+      const canvas = document.getElementById("shockCanvas");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 56, padR = 20, padT = 18, padB = 34;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      const maxEq = Math.max(
+        initialCollateral * 1.4,
+        ...curve.map((p) => Math.max(p.unshielded_equity_usd, p.shielded_equity_usd))
+      );
+
+      // Grid lines
+      ctx.strokeStyle = "#192230";
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + (plotH * i) / 4;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+        const val = Math.round(maxEq * (1 - i / 4));
+        ctx.fillStyle = "#64748b";
+        ctx.font = "11px monospace";
+        ctx.fillText(`$${val}`, 6, y + 4);
+      }
+
+      const xFor = (idx) => padL + (idx / Math.max(1, curve.length - 1)) * plotW;
+      const yFor = (eq) => padT + plotH * (1 - Math.min(1, Math.max(0, eq / maxEq)));
+
+      // X axis labels
+      ctx.fillStyle = "#64748b";
+      curve.forEach((p, i) => {
+        if (i % 4 === 0 || i === curve.length - 1) {
+          ctx.fillText(`${p.shock_pct > 0 ? "+" : ""}${p.shock_pct}%`, xFor(i) - 12, h - 10);
+        }
+      });
+
+      // Unshielded line
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      curve.forEach((p, i) => {
+        const x = xFor(i), y = yFor(p.unshielded_equity_usd);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Shielded line
+      ctx.strokeStyle = "#10b981";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      curve.forEach((p, i) => {
+        const x = xFor(i), y = yFor(p.shielded_equity_usd);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    async function executeOneClickHedge() {
+      const inputs = readInputs();
+      const hedgeId = Math.floor(Date.now() / 1000);
+      const res = await fetch("/api/tx/hedge-payload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          hedge_id: hedgeId,
+          perp_collateral_usd: inputs.perp_collateral_usd,
+          leverage_x: inputs.leverage_x,
+          hedge_usdc: inputs.hedge_usdc,
+          is_long_perp: inputs.is_long_perp,
+          world_human_verified: state.worldVerified,
+          world_nullifier_hex: state.worldNullifierHex,
+        }),
+      });
+      const txMeta = await res.json();
+      const box = document.getElementById("receiptBox");
+      box.className = "recessed-tray receipt-box show";
+
+      let note = "Borsh Anchor Instruction Ready (Deploy on Solana Playground to broadcast on Devnet)";
+      if (state.walletProvider && window.solanaWeb3 && !state.programId.startsWith("ShLd111")) {
+        note = `Prepared Devnet Transaction for ${state.walletPubkey} on ${state.rpcUrl}`;
+      }
+
+      box.innerHTML = `
+        <div style="color: var(--emerald); font-weight: 700; margin-bottom: 5px;">✓ 1-Click pm-AMM Hedge Built · Receipt #${hedgeId}</div>
+        <div>Status: ${note}</div>
+        <div>Program: ${state.programId} · RPC: ${state.rpcUrl}</div>
+        <div>Discriminator: 0x${txMeta.discriminator_hex} · World ID Verified: ${state.worldVerified}</div>
+        <div>Borsh Payload (base64): <span style="color:var(--text-primary); word-break:break-all;">${txMeta.data_base64}</span></div>
+      `;
+    }
+
+    loadConfigAndPrices();
+  </script>
+</body>
+</html>
