@@ -1,75 +1,80 @@
 # ShieldPerp
 
-**One-Click Event Hedging for Solana Perp Traders powered by PredictSpark's `pm-AMM`**
-
-Built fresh for the **Solana Perps & Prediction Markets Hackathon** (closes Dec 8, 2026 at 4:00 PM ET).
-
----
-
-## Why This Exists (One Crisp Wedge)
-
-Leveraged Perp traders (e.g., `SOL-PERP 10x–20x` on Phoenix) routinely get wicked out by sudden binary macro events—FOMC prints, CPI surprises, or ETF headlines—even when their medium-term thesis is right. Hedging via illiquid short-dated options requires steep spreads and complex greeks.
-
-**ShieldPerp** collapses binary crash protection into **one button**:
-1. Pick or connect your Perp position (`SOL`, `BTC`, `ETH`, Long or Short, 1x–50x).
-2. ShieldPerp prices an inverse outcome share using **PredictSpark's dynamic `pm-AMM` invariant** $\Phi((y - x) / (L\sqrt{T - t}))$ inside an Anchor Solana program (`i128` fixed-point SBF math—zero floating-point drift).
-3. See the exact **"Without Shield vs With pm-AMM Shield"** liquidation price difference and lock your hedge in **one Solflare / Phantom transaction**.
+> **Stop getting wicked out right before your trade plays out.**
+>
+> **One-click crash & squeeze insurance for Solana Perp traders** — built on PredictSpark's `pm-AMM`, designed for Phoenix orderbook traders, signed in one tap with Solflare, and zero-fee for Verified Humans via World ID.
 
 ---
 
-## System Architecture
+## The Everyday Trader Problem
+
+You open a **$1,000, 10x Long on SOL** at `$200`. You know where SOL is heading this week—but **FOMC or CPI drops today**, and a sudden `-9%` 15-minute flash wick wipes out your entire position right before SOL rebounds to `$215`.
+
+Trying to hedge that short window with crypto options is painful: wide spreads, illiquid strikes, confusing Greeks, and manual rollovers.
+
+## The Solution: 1-Click Event Protection
+
+**ShieldPerp turns complex hedging into one button: *"Hedge My Perp."***
+
+Here is what happens in **3 seconds**:
+1. **Pick Your Position:** Select `SOL 10x Long` (or enter your collateral, leverage, and direction).
+2. **See the Clear Difference:** Instantly compare **Without Shield** (liquidated at `-9.0%`) vs. **With Shield** (your `$50` protection pays out **`+$99.50`** on an `-8%` flash drop, cushioning your margin so your Perp survives the wick).
+3. **Click Once to Lock:** Connect **Solflare** (or Phantom), click **"Hedge My Perp"**, and you're covered.
+
+No Greeks. No PhD required. Just your normal Perp trade—with a safety net when volatility hits.
+
+---
+
+## Why Judges & Traders Care
+
+- **PredictSpark (`pm-AMM` Bounty):** Under the hood, your shield price isn't guessed—it's priced fairly by PredictSpark's time-aware prediction curve ($L\sqrt{T - t}$), which keeps spreads tight before a big news event without punishing liquidity providers as expiry approaches.
+- **Phoenix (Orderbook Perps):** Built specifically for active Solana perp traders who want simple, fast downside insurance around macro catalysts without leaving the Solana ecosystem.
+- **Solflare (Everyday Wallet UX):** A single clean transaction preview showing **exactly how much crash payout you get** and **your new safe liquidation price** before you hit Approve.
+- **World (Verified Human Perk):** Bots and wash traders pay standard **`0.30%` (30 bps)** fees. Real humans verified via **World ID** unlock **`0%` protocol fees**—stored directly on-chain so sybil farms can't drain incentives.
+- **OrbitFlare + Pyth Hermes:** Live Pyth price feeds with built-in staleness safety checks and one-click support for **OrbitFlare Free RPC** on Devnet.
+
+---
+
+## How It Works (Simple Flow)
 
 ```mermaid
 flowchart LR
-    U["Perp Trader (Solflare / Phantom)"] -->|"1-Click Hedge Request"| UI["ShieldPerp Terminal (Titanium UI)"]
-    W["World ID Proof-of-Personhood"] -->|"0 bps Fee Tier + Nullifier"| UI
-    PH["Pyth Hermes v2 Oracle"] -->|"Live SOL/BTC/ETH Mark + Staleness Guard"| API["FastAPI pm-AMM & TX Builder"]
-    UI --> API
-    API -->|"Borsh Discriminator + Quote Curve"| UI
-    UI -->|"Sign & Send via OrbitFlare / Devnet RPC"| SC["Anchor Program: shield_perp"]
-    SC -->|"PDA: [market, authority, id]"| M["ShieldMarket State (L * sqrt(tau))"]
-    SC -->|"PDA: [hedge, market, trader, id]"| R["PerpHedgeReceipt PDA"]
+    A["1. Connect Solflare<br/>+ Optional World ID (0% Fee)"] --> B["2. Choose Perp Size<br/>& Protection Window"]
+    B --> C["3. Compare Safe Price<br/>Without Shield vs With Shield"]
+    C --> D["4. Click Hedge My Perp<br/>(1 Solana Transaction)"]
+    D --> E["5. Flash Crash Hits?<br/>pm-AMM Payout Saves Your Margin"]
 ```
 
 ---
 
-## Alignment with Hackathon Sponsors & Judges
+## Why Solana Makes This Possible
 
-| Track / Partner | How ShieldPerp Integrates It |
-| --- | --- |
-| **PredictSpark (`pm-AMM` Bounty)** | Implements fixed-point `i128` Gaussian CDF `pm-AMM` math (`programs/shield_perp/src/pm_amm_math.rs`) scaling invariant depth dynamically as $L\sqrt{T - t}$ to minimize LVR bleed toward expiry. |
-| **Phoenix (Perps)** | Protects leveraged orderbook perp exposure against binary event wicks with explicit **Unshielded Liq Price vs Shielded Liq Price** visual comparison. |
-| **Solflare (Wallets & UX)** | Everyday-trader 1-click flow with clear payout preview, PDA receipts, and direct Solflare/Phantom browser signing. |
-| **World (World ID)** | Built-in **Verified Human** badge (`world_human_verified` + 32-byte `world_nullifier_hash` stored on-chain) granting **`0 bps` protocol fee** vs **`30 bps` standard** to deter wash-trading & sybil farming. |
-| **OrbitFlare (Free RPC)** | Configurable `ORBITFLARE_RPC_URL` in backend (`backend/main.py`) and live RPC override directly inside the terminal UI. |
+Small traders shouldn't pay `$15` in gas just to buy a `$50` crash shield.
+- **Sub-cent fees (<`$0.001`):** A `$25`–`$100` hedge stays economical for everyday retail traders.
+- **~400ms slot finality:** Your protection locks atomically alongside volatile orderbook moves instead of getting stuck in a mempool while you get liquidated.
 
 ---
 
-## Why Solana Is Required
+## For Technical Reviewers: Inside the Code
 
-Coordinating leveraged perpetuals alongside short-window `pm-AMM` binary shields requires:
-- **~400ms slot finality** so protective `pm-AMM` fills lock before an orderbook wick reaches the perp liquidation threshold.
-- **Sub-cent execution fees (<\$0.001)** so everyday retail traders hedging \$1,000 positions with \$25–\$50 shields do not lose 20–40% of their hedge premium to gas fees.
+Every critical formula and check runs cleanly across Rust (`Anchor 0.30.1`), Python (`FastAPI`), and browser JS:
 
----
-
-## Project Structure
-
-- `programs/shield_perp/src/lib.rs` — Anchor 0.30.1 program (`initialize_shield_market`, `update_oracle_mark`, `hedge_perp_position`, `resolve_market`, `claim_shield_payout`) with separate authority/trader checks and Pyth staleness guard (`max_staleness_sec`).
-- `programs/shield_perp/src/pm_amm_math.rs` — Fixed-point `i128` Gaussian PDF/CDF & `quote_pm_shares_out` + Rust unit tests.
-- `tests/shield_perp.ts` — Anchor TypeScript integration test suite.
-- `backend/` — FastAPI server (`main.py`, `pm_amm.py`, `pyth_feed.py`) serving live Pyth Hermes feeds, crash-curve simulations, World ID nullifier endpoint, and Borsh instruction payloads.
-- `frontend/index.html` — Sculpted Gunmetal Titanium 1-click hedging cockpit.
-- `tests/test_shield_perp_api.py` — Pytest suite validating fixed-point parity, World ID fee waiver, crash curve, and API routes.
+- **On-Chain Smart Contract ([programs/shield_perp/src/lib.rs](programs/shield_perp/src/lib.rs)):**
+  - `initialize_shield_market`, `update_oracle_mark` (Pyth-Hermes staleness guard), `hedge_perp_position`, `resolve_market`, `claim_shield_payout`.
+  - Clean security separation: only market authority resolves outcomes (`has_one = authority`), only receipt owners claim (`has_one = trader`), and unique `hedge_id` PDA seeds allow multiple shields per wallet safely.
+- **Deterministic Fixed-Point `pm-AMM` ([programs/shield_perp/src/pm_amm_math.rs](programs/shield_perp/src/pm_amm_math.rs)):**
+  - Uses `i128` fixed-point math (`SCALE = 1_000_000`) for Gaussian CDF $\Phi((y - x)/(L\sqrt{\tau}))$—zero floating-point drift on Solana SBF.
+- **Verified Backend & Cockpit ([backend/](backend/), [frontend/index.html](frontend/index.html)):**
+  - Exact Python/Rust math parity (`scripts/verify_pm_amm_math.py`), live Pyth Hermes v2 oracle polling with graceful offline fallback, interactive crash-survival chart across `-20%` to `+20%`, and Anchor Borsh payload builder.
 
 ---
 
-## Local Quickstart & Verification
+## Quickstart & Verification (Local)
 
 ```powershell
 pip install -r requirements.txt
 python scripts/verify_pm_amm_math.py
-pytest -v
+python -m pytest -v
 uvicorn backend.main:app --host 127.0.0.1 --port 8010
 ```
 
@@ -77,13 +82,10 @@ Open `http://127.0.0.1:8010` in your browser.
 
 ---
 
-## Deploy the Anchor Program to Devnet via Solana Playground (5 Minutes)
+## 5-Minute Devnet Deployment (Solana Playground)
 
-Because hackathon guidelines recommend **Solana Playground** for rapid browser builds without local Rust/Anchor toolchain friction:
-
-1. Open [https://playground.solana.com/](https://playground.solana.com/) and create a new **Anchor (Rust)** workspace.
-2. Copy `programs/shield_perp/src/pm_amm_math.rs` and `programs/shield_perp/src/lib.rs` into the Playground `src/` folder.
-3. Click **Build** — Playground automatically replaces `declare_id!(...)` with your new Devnet Program Keypair.
-4. Ensure your Playground wallet has Devnet SOL (`solana airdrop 2` in Playground terminal) and click **Deploy** to Devnet.
-5. Copy the deployed Program ID and set `SHIELD_PERP_PROGRAM_ID=<your_devnet_program_id>` (and optional `ORBITFLARE_RPC_URL`) in Render environment variables.
-6. Run `tests/shield_perp.ts` directly inside Playground's **Test** tab to capture your live **Solana Explorer Devnet transaction link** for submission!
+1. Open [https://playground.solana.com/](https://playground.solana.com/) and create an **Anchor (Rust)** project.
+2. Paste `programs/shield_perp/src/pm_amm_math.rs` and `programs/shield_perp/src/lib.rs` into `src/`.
+3. Click **Build**, ensure Devnet SOL (`solana airdrop 2`), and click **Deploy**.
+4. Run `tests/shield_perp.ts` in Playground's **Test** tab to verify live transactions on Solana Explorer.
+5. Set `SHIELD_PERP_PROGRAM_ID` (and optional `ORBITFLARE_RPC_URL`) on Render to point the live web app directly at your deployed Devnet program.

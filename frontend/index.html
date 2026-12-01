@@ -302,21 +302,21 @@
           </div>
 
           <div class="field">
-            <label>pm-AMM Shield Spend ($)</label>
+            <label>Shield Cost ($)</label>
             <input id="hedgeUsdc" class="steel-input" type="number" min="5" step="5" value="50" oninput="refreshQuote()" />
           </div>
           <div class="field">
-            <label>Event Trigger Move (%)</label>
+            <label>Crash Trigger (%)</label>
             <input id="triggerDrop" class="steel-input" type="number" min="2" max="40" step="1" value="8" oninput="refreshQuote()" />
           </div>
 
           <div class="field full">
-            <label>Macro Event Horizon τ (Hours to Expiry)</label>
+            <label>Protection Window (How long are you covered?)</label>
             <select id="tauHours" class="steel-select" onchange="refreshQuote()">
-              <option value="24">24 Hours (Full Event Window · τ = 1.00)</option>
-              <option value="12">12 Hours (Intraday Macro · τ = 0.50)</option>
-              <option value="4">4 Hours (FOMC / CPI Print · τ = 0.17)</option>
-              <option value="1">1 Hour (Pre-Settlement Crunch · τ = 0.04)</option>
+              <option value="24">24 Hours · Full Event Window</option>
+              <option value="12">12 Hours · Intraday News Move</option>
+              <option value="4">4 Hours · FOMC / CPI Print</option>
+              <option value="1">1 Hour · Volatility Spike</option>
             </select>
           </div>
         </div>
@@ -364,15 +364,15 @@
 
         <div class="kpi-strip">
           <div class="recessed-tray kpi-box">
-            <div class="kpi-k">pm-AMM Shares</div>
+            <div class="kpi-k">Crash Payout Shares</div>
             <div id="kpiShares" class="kpi-v">99.50 YES</div>
           </div>
           <div class="recessed-tray kpi-box">
-            <div class="kpi-k">Avg Share Price</div>
+            <div class="kpi-k">Cost Per $1 Payout</div>
             <div id="kpiPrice" class="kpi-v">$0.5025</div>
           </div>
           <div class="recessed-tray kpi-box">
-            <div class="kpi-k">Eff. Liquidity L√τ</div>
+            <div class="kpi-k">Pool Depth (L√τ)</div>
             <div id="kpiLiquidity" class="kpi-v">$10,000</div>
           </div>
           <div class="recessed-tray kpi-box">
@@ -390,17 +390,16 @@
         </div>
 
         <details>
-          <summary>How PredictSpark's pm-AMM Invariant & World ID Work Under the Hood</summary>
+          <summary>How Your Shield Works (Plain English + On-Chain Details)</summary>
           <div class="recessed-tray" style="padding: 12px; font-size: 12.5px; color: var(--text-secondary);">
             <p style="margin-bottom: 6px;">
-              • <strong>PredictSpark pm-AMM:</strong> Computes deterministic fixed-point implied probability
-              <code style="color:var(--cyan)">Φ((y - x) / (L√τ))</code> on-chain in Anchor (no floating point), automatically narrowing spread sensitivity toward expiry without LVR bleed.
+              • <strong>Automatic Cushion When Volatility Hits:</strong> Instead of getting liquidated on a sharp macro wick, your small upfront Shield pays out up to <strong>$1.00 per share</strong> if the trigger hits—helping keep your perp margin alive.
             </p>
             <p style="margin-bottom: 6px;">
-              • <strong>Why Solana (400ms slots & sub-cent fees):</strong> Rebalancing an inverse binary prediction hedge alongside an orderbook Perp (like Phoenix) requires atomic single-slot execution under $0.001 so small $25–$100 hedges stay profitable.
+              • <strong>Fair Time-Aware Pricing (PredictSpark pm-AMM):</strong> Priced on-chain using fixed-point Gaussian depth <code style="color:var(--cyan)">Φ((y - x) / (L√τ))</code> so spreads stay tight around news catalysts without needing an options orderbook.
             </p>
             <p>
-              • <strong>World ID + Solflare:</strong> Proof-of-Personhood nullifier hashes stored inside each <code style="color:var(--cyan)">PerpHedgeReceipt</code> PDA unlock a <strong>0 bps fee tier</strong> against sybil farming, signed in one Solflare/Phantom prompt.
+              • <strong>Zero Fee for Verified Humans (World ID + Solflare):</strong> Verify once with World ID to drop protocol fees from 30 bps to <strong>0 bps</strong>, then approve in one Solflare/Phantom click for under $0.001 on Solana.
             </p>
           </div>
         </details>
@@ -670,17 +669,26 @@
       const box = document.getElementById("receiptBox");
       box.className = "recessed-tray receipt-box show";
 
-      let note = "Borsh Anchor Instruction Ready (Deploy on Solana Playground to broadcast on Devnet)";
+      const q = state.latestCurve?.quote;
+      const payoutStr = q ? `$${q.max_payout_usd.toFixed(2)}` : `$${(inputs.hedge_usdc * 1.98).toFixed(2)}`;
+      const safeLiq = q ? `$${q.shielded_liq_price_usd.toLocaleString()}` : "Protected";
+      let note = "Ready to sign on Devnet once your Playground Program ID is set";
       if (state.walletProvider && window.solanaWeb3 && !state.programId.startsWith("ShLd111")) {
-        note = `Prepared Devnet Transaction for ${state.walletPubkey} on ${state.rpcUrl}`;
+        note = `Transaction ready for ${state.walletPubkey} via ${state.rpcUrl}`;
       }
 
       box.innerHTML = `
-        <div style="color: var(--emerald); font-weight: 700; margin-bottom: 5px;">✓ 1-Click pm-AMM Hedge Built · Receipt #${hedgeId}</div>
-        <div>Status: ${note}</div>
-        <div>Program: ${state.programId} · RPC: ${state.rpcUrl}</div>
-        <div>Discriminator: 0x${txMeta.discriminator_hex} · World ID Verified: ${state.worldVerified}</div>
-        <div>Borsh Payload (base64): <span style="color:var(--text-primary); word-break:break-all;">${txMeta.data_base64}</span></div>
+        <div style="color: var(--emerald); font-weight: 700; margin-bottom: 5px;">✓ Shield Locked · Receipt #${hedgeId}</div>
+        <div style="color: var(--text-primary); margin-bottom: 4px;">If the ${inputs.trigger_drop_pct}% shock hits, your Shield pays <strong>${payoutStr}</strong> (new safe liquidation: <strong>${safeLiq}</strong>).</div>
+        <div>Status: ${note} · Fee Tier: ${state.worldVerified ? "0 bps (World ID Human)" : "30 bps Standard"}</div>
+        <details style="margin-top: 6px;">
+          <summary style="padding: 2px 0; font-size: 11px;">Inspect On-Chain Anchor Instruction & PDA</summary>
+          <div style="margin-top: 4px; font-size: 11px;">
+            <div>Program: ${state.programId} · RPC: ${state.rpcUrl}</div>
+            <div>Discriminator: 0x${txMeta.discriminator_hex}</div>
+            <div>Payload (base64): <span style="color:var(--text-primary); word-break:break-all;">${txMeta.data_base64}</span></div>
+          </div>
+        </details>
       `;
     }
 
