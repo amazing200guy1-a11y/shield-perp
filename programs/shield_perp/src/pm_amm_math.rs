@@ -162,6 +162,9 @@ mod tests {
         assert!(shares_small > 50_000_000);
         assert!(avg_large > avg_small);
         assert!(avg_large <= 980_000);
+        assert!(shares_large > shares_small);
+    }
+
     #[test]
     fn test_tail_skew_calibration_gives_realistic_crash_odds() {
         let x_tail = initial_tail_skew_e6(10_000_000_000, 800);
