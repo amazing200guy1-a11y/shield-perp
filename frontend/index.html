@@ -3,233 +3,580 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ShieldPerp · One-Click pm-AMM Event Hedging for Solana Perp Traders</title>
+  <title>ShieldPerp · Sculpted Solana Perp Protection</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/@solana/web3.js@1.95.4/lib/index.iife.min.js"></script>
   <style>
     :root {
-      --bg-obsidian: #04070d;
-      --bg-tray: #080c14;
-      --surface-top: #141a24;
-      --surface-bottom: #0c1018;
-      --border-steel: #253041;
-      --border-bright: #37475e;
-      --text-primary: #eef2f7;
-      --text-secondary: #9aa7b8;
-      --text-muted: #64748b;
-      --emerald: #10b981;
-      --emerald-dim: rgba(16, 185, 129, 0.14);
-      --cyan: #38bdf8;
-      --cyan-dim: rgba(56, 189, 248, 0.14);
-      --amber: #f59e0b;
-      --amber-dim: rgba(245, 158, 11, 0.14);
-      --danger: #ef4444;
-      --danger-dim: rgba(239, 68, 68, 0.14);
-      --radius-lg: 14px;
-      --radius-md: 10px;
-      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --bg: #04070D;
+      --bg-secondary: #080C14;
+
+      /* Sculpted Gunmetal Titanium Stack */
+      --bg-gunmetal-top: #232C3B;
+      --bg-gunmetal-mid: #171E2A;
+      --bg-gunmetal-base: #0F131C;
+      --bg-tray: #0E131D;
+      --bg-tray-hover: #161D2B;
+
+      --border: rgba(200, 220, 240, 0.10);
+      --border-chamfer: rgba(200, 220, 240, 0.18);
+      --border-hover: rgba(200, 220, 240, 0.34);
+      --border-active: rgba(248, 250, 252, 0.52);
+
+      --text: #F8FAFC;
+      --text-platinum: #E2E8F0;
+      --text-slate: #94A3B8;
+      --text-muted: #64748B;
+
+      --pill-bg: #1E2838;
+      --pill-border: rgba(200, 220, 240, 0.20);
+      --pill-text: #D8E8F8;
+
+      --safe-line: #34D399;
+      --safe-tint: rgba(52, 211, 153, 0.08);
+      --safe-border: rgba(52, 211, 153, 0.28);
+      --risk-line: #F87171;
+      --risk-tint: rgba(248, 113, 113, 0.07);
+      --risk-border: rgba(248, 113, 113, 0.26);
+
+      --font-sans: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 20px;
+      --transition: 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: radial-gradient(circle at 50% 0%, #0d1522 0%, var(--bg-obsidian) 60%);
-      color: var(--text-primary);
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      scrollbar-width: thin;
+      scrollbar-color: #2A3547 #080C14;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #080C14; }
+    ::-webkit-scrollbar-thumb { background: #2A3547; border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3E4D66; }
+
+    html, body {
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      background: var(--bg);
+      background-image:
+        radial-gradient(circle at 50% -8%, rgba(35, 44, 59, 0.55) 0%, rgba(15, 19, 28, 0.22) 45%, transparent 75%),
+        linear-gradient(rgba(200, 220, 240, 0.014) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(200, 220, 240, 0.014) 1px, transparent 1px);
+      background-size: 100% 100%, 48px 48px, 48px 48px;
+      color: var(--text);
       font-family: var(--font-sans);
+      line-height: 1.55;
       min-height: 100vh;
-      line-height: 1.45;
     }
 
-    .container { max-width: 1280px; margin: 0 auto; padding: 18px 22px 48px; }
+    .container { max-width: 1280px; margin: 0 auto; padding: 26px 24px 60px; }
 
     .titanium-card {
-      background: linear-gradient(180deg, var(--surface-top) 0%, var(--surface-bottom) 100%);
-      border: 1px solid var(--border-steel);
-      border-radius: var(--radius-lg);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 28px rgba(0, 0, 0, 0.45);
+      background: linear-gradient(180deg, var(--bg-gunmetal-top) 0%, var(--bg-gunmetal-mid) 52%, var(--bg-gunmetal-base) 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65), inset 0 1px 0 var(--border-chamfer);
+      transition: border-color var(--transition), transform var(--transition), box-shadow var(--transition);
     }
 
     .recessed-tray {
       background: var(--bg-tray);
-      border: 1px solid #192230;
-      border-radius: var(--radius-md);
-      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5);
+      border: 1px solid rgba(200, 220, 240, 0.08);
+      border-radius: var(--radius-lg);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
     }
 
     /* Header */
-    .topbar {
+    header {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
       justify-content: space-between;
-      gap: 14px;
-      padding: 14px 20px;
-      margin-bottom: 18px;
+      align-items: center;
+      padding-bottom: 20px;
+      margin-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+      gap: 16px;
+      flex-wrap: wrap;
     }
 
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-icon {
-      width: 38px; height: 38px; border-radius: 10px;
-      background: linear-gradient(135deg, #1f2937, #0b111c);
-      border: 1px solid var(--border-bright);
-      display: grid; place-items: center;
-      font-weight: 800; color: var(--cyan); font-size: 16px;
-      letter-spacing: -0.02em;
-    }
-    .brand h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
-    .brand p { font-size: 12px; color: var(--text-secondary); }
+    .brand-cluster { display: flex; align-items: center; gap: 14px; }
 
-    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-
-    .pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 6px 11px; border-radius: 999px;
-      font-size: 12px; font-weight: 600;
-      border: 1px solid var(--border-steel);
-      background: #0b1019; color: var(--text-secondary);
+    .shield-crest {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #273244 0%, #131924 100%);
+      border: 1px solid var(--border-chamfer);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
-    .pill.live { border-color: rgba(16, 185, 129, 0.45); color: var(--emerald); background: var(--emerald-dim); }
-    .pill.warn { border-color: rgba(245, 158, 11, 0.45); color: var(--amber); background: var(--amber-dim); }
+
+    .brand-title {
+      font-size: 23px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      background: linear-gradient(135deg, #FFFFFF 20%, #E2E8F0 65%, #94A3B8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.1;
+    }
+
+    .brand-sub {
+      font-size: 12.5px;
+      color: var(--text-slate);
+      font-weight: 400;
+      margin-top: 2px;
+    }
+
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      border: 1px solid var(--pill-border);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--pill-text);
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #E2E8F0;
+      box-shadow: 0 0 8px rgba(248, 250, 252, 0.65);
+    }
 
     .btn {
-      cursor: pointer; border: 1px solid var(--border-bright);
-      background: linear-gradient(180deg, #1d2635 0%, #111824 100%);
-      color: var(--text-primary); font-weight: 600; font-size: 13px;
-      padding: 9px 14px; border-radius: 9px;
-      transition: border-color 0.15s, transform 0.08s;
-      display: inline-flex; align-items: center; gap: 7px;
-    }
-    .btn:hover { border-color: var(--cyan); }
-    .btn:active { transform: translateY(1px); }
-    .btn-primary {
-      background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
-      border-color: #38bdf8; color: #03101a; font-weight: 700;
-      padding: 13px 18px; font-size: 14px; width: 100%; justify-content: center;
-    }
-    .btn-primary:hover { filter: brightness(1.08); }
-    .btn-world {
-      border-color: rgba(16, 185, 129, 0.5);
-      background: linear-gradient(180deg, #132a22 0%, #0c1a16 100%);
-      color: #6ee7b7;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      border: 1px solid var(--border-chamfer);
+      background: linear-gradient(180deg, #252F40 0%, #171E2B 100%);
+      color: var(--text);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      transition: all var(--transition);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
     }
 
-    /* Pyth Feed Ribbon */
-    .oracle-strip {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 10px; margin-bottom: 18px;
+    .btn:hover:not(:disabled) { border-color: var(--border-hover); transform: translateY(-1px); }
+    .btn:active:not(:disabled) { transform: translateY(0); }
+
+    .btn-platinum {
+      background: linear-gradient(180deg, #FFFFFF 0%, #DCE3EC 100%);
+      color: #080C14;
+      border: 1px solid #FFFFFF;
+      font-weight: 700;
+      width: 100%;
+      padding: 13px 18px;
+      font-size: 14px;
+      letter-spacing: -0.01em;
     }
-    .oracle-tile { padding: 11px 14px; display: flex; justify-content: space-between; align-items: center; }
-    .oracle-sym { font-size: 12px; font-weight: 700; color: var(--text-secondary); }
-    .oracle-px { font-family: var(--font-mono); font-size: 15px; font-weight: 700; }
-    .oracle-meta { font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+    .btn-platinum:hover:not(:disabled) {
+      background: linear-gradient(180deg, #FFFFFF 0%, #EDF2F7 100%);
+      box-shadow: 0 10px 26px rgba(255, 255, 255, 0.14);
+    }
+
+    .ti-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: var(--bg-tray);
+      border: 1px solid var(--border-chamfer);
+      color: var(--text-slate);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+    .ti-toggle:hover { border-color: var(--border-hover); color: var(--text); }
+    .ti-toggle.on {
+      background: #1E2838;
+      border-color: var(--border-active);
+      color: #F8FAFC;
+    }
+    .ti-toggle-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--text-muted);
+      transition: all var(--transition);
+    }
+    .ti-toggle.on .ti-toggle-dot {
+      background: #FFFFFF;
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.85);
+    }
+
+    /* Live Pyth Feed Strip */
+    .oracle-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .oracle-tile {
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .oracle-sym {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-slate);
+    }
+    .oracle-meta {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .oracle-px {
+      font-family: var(--font-mono);
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
 
     /* Main Grid */
     .main-grid {
-      display: grid; grid-template-columns: 410px 1fr; gap: 18px; align-items: start;
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 20px;
+      align-items: start;
     }
     @media (max-width: 980px) { .main-grid { grid-template-columns: 1fr; } }
 
-    .panel { padding: 18px; }
+    .panel { padding: 22px; }
+
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
     .panel-title {
-      font-size: 14px; font-weight: 700; text-transform: uppercase;
-      letter-spacing: 0.06em; color: var(--text-secondary);
-      margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-platinum);
     }
 
-    .preset-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .preset-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
     .preset-btn {
-      padding: 8px 6px; border-radius: 8px; border: 1px solid var(--border-steel);
-      background: var(--bg-tray); color: var(--text-secondary); font-size: 11.5px;
-      font-weight: 600; cursor: pointer; text-align: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 8px 6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-tray);
+      color: var(--text-slate);
+      cursor: pointer;
+      text-align: center;
+      transition: all var(--transition);
     }
-    .preset-btn.active { border-color: var(--cyan); color: var(--text-primary); background: var(--cyan-dim); }
+    .preset-btn:hover { border-color: var(--border-hover); color: var(--text); }
+    .preset-btn.active {
+      background: linear-gradient(180deg, #263144 0%, #171E2C 100%);
+      border-color: var(--border-chamfer);
+      color: var(--text);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
 
-    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-bottom: 14px; }
-    .field { display: flex; flex-direction: column; gap: 5px; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .field { display: flex; flex-direction: column; gap: 6px; }
     .field.full { grid-column: 1 / -1; }
-    .field label { font-size: 11.5px; color: var(--text-secondary); font-weight: 600; }
 
-    /* Custom Dark Gunmetal Inputs */
-    .steel-input, .steel-select {
-      width: 100%; padding: 9px 11px; border-radius: 8px;
-      border: 1px solid var(--border-steel); background: var(--bg-tray);
-      color: var(--text-primary); font-family: var(--font-mono); font-size: 13px;
-      outline: none; appearance: none;
+    .field-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: var(--text-slate);
     }
-    .steel-input:focus, .steel-select:focus { border-color: var(--cyan); }
 
-    .seg-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; }
+    .titanium-input {
+      background: var(--bg-tray);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 10px 13px;
+      width: 100%;
+      transition: border-color var(--transition);
+    }
+    .titanium-input:focus { outline: none; border-color: var(--border-hover); }
+
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type=number] { -moz-appearance: textfield; }
+
+    /* Direction Segmented Tray */
+    .seg-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      border-radius: var(--radius-md);
+    }
     .seg-btn {
-      border: none; border-radius: 6px; padding: 7px; font-size: 12px; font-weight: 700;
-      cursor: pointer; background: transparent; color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-slate);
+      cursor: pointer;
+      transition: all var(--transition);
     }
-    .seg-btn.active-long { background: var(--emerald-dim); color: var(--emerald); border: 1px solid rgba(16, 185, 129, 0.45); }
-    .seg-btn.active-short { background: var(--danger-dim); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.45); }
+    .seg-btn.active {
+      background: linear-gradient(180deg, #263144 0%, #171E2C 100%);
+      border-color: var(--border-chamfer);
+      color: var(--text);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+
+    /* Custom Sculpted Titanium Popover Selector */
+    .ti-select-wrap { position: relative; width: 100%; }
+    .ti-select-btn {
+      width: 100%;
+      background: var(--bg-tray);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 500;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      transition: border-color var(--transition);
+    }
+    .ti-select-btn:hover { border-color: var(--border-hover); }
+    .ti-select-menu {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 6px);
+      z-index: 40;
+      background: linear-gradient(180deg, #1E2736 0%, #0F141E 100%);
+      border: 1px solid var(--border-chamfer);
+      border-radius: var(--radius-md);
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.78);
+      padding: 6px;
+      display: none;
+    }
+    .ti-select-menu.open { display: block; }
+    .ti-select-opt {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      border-radius: var(--radius-sm);
+      color: var(--text-platinum);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      padding: 8px 10px;
+      cursor: pointer;
+    }
+    .ti-select-opt:hover { background: var(--bg-tray-hover); color: #FFFFFF; }
+    .ti-select-opt.selected { background: #263144; color: #FFFFFF; font-weight: 600; }
 
     /* Comparison Cards */
-    .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+    .compare-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
     @media (max-width: 680px) { .compare-grid { grid-template-columns: 1fr; } }
 
-    .compare-card { padding: 15px; border-radius: 12px; }
-    .compare-card.unshielded { background: rgba(239, 68, 68, 0.06); border: 1px solid rgba(239, 68, 68, 0.32); }
-    .compare-card.shielded { background: rgba(16, 185, 129, 0.07); border: 1px solid rgba(16, 185, 129, 0.38); }
-    .compare-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; margin-bottom: 6px; }
-    .compare-big { font-family: var(--font-mono); font-size: 24px; font-weight: 800; margin-bottom: 4px; }
-    .compare-sub { font-size: 12px; color: var(--text-secondary); }
+    .compare-card {
+      padding: 18px;
+      border-radius: var(--radius-lg);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .compare-card.unshielded {
+      background: linear-gradient(180deg, rgba(35, 24, 30, 0.65) 0%, var(--bg-tray) 100%);
+      border: 1px solid var(--risk-border);
+    }
+    .compare-card.shielded {
+      background: linear-gradient(180deg, rgba(20, 38, 36, 0.75) 0%, var(--bg-tray) 100%);
+      border: 1px solid var(--safe-border);
+    }
+    .compare-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .compare-big {
+      font-family: var(--font-mono);
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--text);
+      margin-bottom: 5px;
+    }
+    .compare-sub { font-size: 12.5px; color: var(--text-slate); }
 
     .kpi-strip {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
     }
     @media (max-width: 760px) { .kpi-strip { grid-template-columns: repeat(2, 1fr); } }
-    .kpi-box { padding: 10px 12px; }
-    .kpi-k { font-size: 11px; color: var(--text-muted); text-transform: uppercase; }
-    .kpi-v { font-family: var(--font-mono); font-size: 14px; font-weight: 700; margin-top: 3px; }
+    .kpi-box { padding: 12px 14px; }
+    .kpi-k {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .kpi-v {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-platinum);
+      margin-top: 4px;
+    }
 
-    .canvas-wrap { position: relative; padding: 14px; margin-bottom: 14px; }
+    .canvas-wrap { padding: 16px; margin-bottom: 14px; }
     canvas { width: 100%; height: 260px; display: block; }
 
     .receipt-box {
-      padding: 13px 15px; font-family: var(--font-mono); font-size: 12px;
-      color: var(--text-secondary); display: none; margin-top: 12px;
+      padding: 14px 16px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-slate);
+      display: none;
+      margin-top: 14px;
     }
     .receipt-box.show { display: block; }
-    .receipt-box a { color: var(--cyan); text-decoration: none; }
-    .receipt-box a:hover { text-decoration: underline; }
-
-    .judge-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 10px; margin-top: 16px;
-    }
-    .judge-badge { padding: 11px 13px; font-size: 12px; }
-    .judge-badge strong { color: var(--text-primary); display: block; margin-bottom: 2px; }
-    .judge-badge span { color: var(--text-secondary); }
+    .receipt-box a { color: #F8FAFC; text-decoration: underline; }
 
     details summary {
-      cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--cyan);
-      padding: 8px 0; user-select: none;
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-slate);
+      padding: 6px 0;
+      user-select: none;
     }
-    .rpc-bar { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+    details summary:hover { color: var(--text); }
+
+    .rpc-bar { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
     .rpc-bar input { flex: 1; }
+
+    .judge-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px;
+      margin-top: 20px;
+    }
+    .judge-badge { padding: 14px 16px; }
+    .judge-badge strong {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text);
+      display: block;
+      margin-bottom: 4px;
+    }
+    .judge-badge span { font-size: 12.5px; color: var(--text-slate); }
   </style>
 </head>
 <body>
   <div class="container">
     <!-- Top Header -->
-    <header class="titanium-card topbar">
-      <div class="brand">
-        <div class="brand-icon">SP</div>
+    <header>
+      <div class="brand-cluster">
+        <div class="shield-crest" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2.5L4.5 5.6V11.4C4.5 16.3 7.7 20.8 12 22C16.3 20.8 19.5 16.3 19.5 11.4V5.6L12 2.5Z" stroke="#E2E8F0" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M9 12.2L11.2 14.4L15.4 9.8" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
         <div>
-          <h1>ShieldPerp</h1>
-          <p>One-Click Event Hedging for Solana Perp Traders · Powered by PredictSpark pm-AMM</p>
+          <div class="brand-title">ShieldPerp</div>
+          <div class="brand-sub">One-Click Event Protection for Solana Perp Traders · Powered by PredictSpark pm-AMM</div>
         </div>
       </div>
 
       <div class="header-actions">
-        <span id="rpcPill" class="pill live">Devnet · OrbitFlare Ready</span>
-        <button id="worldBtn" class="btn btn-world" onclick="toggleWorldId()">
-          <span id="worldDot">○</span> World ID: <span id="worldText">Verify Human (0 bps Fee)</span>
+        <span id="rpcPill" class="status-pill">
+          <span class="status-dot"></span> Devnet · OrbitFlare
+        </span>
+        <button id="worldBtn" class="ti-toggle" onclick="toggleWorldId()">
+          <span class="ti-toggle-dot"></span>
+          <span id="worldText">World ID · 0 bps Fee</span>
         </button>
         <button id="walletBtn" class="btn" onclick="connectWallet()">
-          Connect Solflare / Phantom
+          Connect Solflare
         </button>
       </div>
     </header>
@@ -239,21 +586,21 @@
       <div class="titanium-card oracle-tile">
         <div>
           <div class="oracle-sym">SOL / USD · Pyth Hermes</div>
-          <div id="pyth-SOL-meta" class="oracle-meta">Loading live feed...</div>
+          <div id="pyth-SOL-meta" class="oracle-meta">Syncing live feed...</div>
         </div>
         <div id="pyth-SOL-px" class="oracle-px">$--.--</div>
       </div>
       <div class="titanium-card oracle-tile">
         <div>
           <div class="oracle-sym">BTC / USD · Pyth Hermes</div>
-          <div id="pyth-BTC-meta" class="oracle-meta">Loading live feed...</div>
+          <div id="pyth-BTC-meta" class="oracle-meta">Syncing live feed...</div>
         </div>
         <div id="pyth-BTC-px" class="oracle-px">$--.--</div>
       </div>
       <div class="titanium-card oracle-tile">
         <div>
           <div class="oracle-sym">ETH / USD · Pyth Hermes</div>
-          <div id="pyth-ETH-meta" class="oracle-meta">Loading live feed...</div>
+          <div id="pyth-ETH-meta" class="oracle-meta">Syncing live feed...</div>
         </div>
         <div id="pyth-ETH-px" class="oracle-px">$--.--</div>
       </div>
@@ -261,11 +608,11 @@
 
     <!-- Main Single-Wedge Workbench -->
     <div class="main-grid">
-      <!-- Left: 1-Click Perp Hedge Configurator -->
+      <!-- Left: Position & Shield Configurator -->
       <section class="titanium-card panel">
-        <div class="panel-title">
-          <span>1. Your Perp Position</span>
-          <span id="feeBadge" class="pill warn">30 bps Std Fee</span>
+        <div class="panel-head">
+          <span class="panel-title">01 · Perp Shield Setup</span>
+          <span id="feeBadge" class="status-pill">30 bps Std Fee</span>
         </div>
 
         <div class="preset-row">
@@ -276,104 +623,110 @@
 
         <div class="form-grid">
           <div class="field full">
-            <label>Direction</label>
+            <span class="field-label">Direction</span>
             <div class="recessed-tray seg-toggle">
-              <button id="btnLong" class="seg-btn active-long" onclick="setDirection(true)">LONG PERP (Crash Shield)</button>
-              <button id="btnShort" class="seg-btn" onclick="setDirection(false)">SHORT PERP (Squeeze Shield)</button>
+              <button id="btnLong" class="seg-btn active" onclick="setDirection(true)">LONG PERP · CRASH SHIELD</button>
+              <button id="btnShort" class="seg-btn" onclick="setDirection(false)">SHORT PERP · SQUEEZE SHIELD</button>
             </div>
           </div>
 
           <div class="field">
-            <label>Perp Entry Price ($)</label>
-            <input id="entryPrice" class="steel-input" type="number" step="0.01" value="200" oninput="refreshQuote()" />
+            <label class="field-label" for="entryPrice">Entry Price ($)</label>
+            <input id="entryPrice" class="titanium-input" type="number" step="0.01" value="200" oninput="refreshQuote()" />
           </div>
           <div class="field">
-            <label>Live Oracle Mark ($)</label>
-            <input id="markPrice" class="steel-input" type="number" step="0.01" value="198.40" oninput="refreshQuote()" />
-          </div>
-
-          <div class="field">
-            <label>Perp Margin ($)</label>
-            <input id="perpCollateral" class="steel-input" type="number" step="50" value="1000" oninput="refreshQuote()" />
-          </div>
-          <div class="field">
-            <label>Leverage (1x–50x)</label>
-            <input id="leverageX" class="steel-input" type="number" min="1" max="50" value="10" oninput="refreshQuote()" />
+            <label class="field-label" for="markPrice">Oracle Mark ($)</label>
+            <input id="markPrice" class="titanium-input" type="number" step="0.01" value="198.40" oninput="refreshQuote()" />
           </div>
 
           <div class="field">
-            <label>Shield Cost ($)</label>
-            <input id="hedgeUsdc" class="steel-input" type="number" min="5" step="5" value="50" oninput="refreshQuote()" />
+            <label class="field-label" for="perpCollateral">Perp Margin ($)</label>
+            <input id="perpCollateral" class="titanium-input" type="number" step="50" value="1000" oninput="refreshQuote()" />
           </div>
           <div class="field">
-            <label>Crash Trigger (%)</label>
-            <input id="triggerDrop" class="steel-input" type="number" min="2" max="40" step="1" value="8" oninput="refreshQuote()" />
+            <label class="field-label" for="leverageX">Leverage (1x–50x)</label>
+            <input id="leverageX" class="titanium-input" type="number" min="1" max="50" value="10" oninput="refreshQuote()" />
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="hedgeUsdc">Shield Cost ($)</label>
+            <input id="hedgeUsdc" class="titanium-input" type="number" min="5" step="5" value="50" oninput="refreshQuote()" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="triggerDrop">Crash Trigger (%)</label>
+            <input id="triggerDrop" class="titanium-input" type="number" min="2" max="40" step="1" value="8" oninput="refreshQuote()" />
           </div>
 
           <div class="field full">
-            <label>Protection Window (How long are you covered?)</label>
-            <select id="tauHours" class="steel-select" onchange="refreshQuote()">
-              <option value="24">24 Hours · Full Event Window</option>
-              <option value="12">12 Hours · Intraday News Move</option>
-              <option value="4">4 Hours · FOMC / CPI Print</option>
-              <option value="1">1 Hour · Volatility Spike</option>
-            </select>
+            <span class="field-label">Protection Window</span>
+            <div class="ti-select-wrap">
+              <button type="button" id="tauSelectBtn" class="ti-select-btn" onclick="toggleTauMenu()">
+                <span id="tauSelectLabel">24 Hours · Full Event Window</span>
+                <span style="color:var(--text-muted); font-size:11px;">▾</span>
+              </button>
+              <div id="tauSelectMenu" class="ti-select-menu">
+                <button type="button" class="ti-select-opt selected" onclick="selectTau(24, '24 Hours · Full Event Window', this)">24 Hours · Full Event Window</button>
+                <button type="button" class="ti-select-opt" onclick="selectTau(12, '12 Hours · Intraday News Move', this)">12 Hours · Intraday News Move</button>
+                <button type="button" class="ti-select-opt" onclick="selectTau(4, '4 Hours · FOMC / CPI Print', this)">4 Hours · FOMC / CPI Print</button>
+                <button type="button" class="ti-select-opt" onclick="selectTau(1, '1 Hour · Volatility Spike', this)">1 Hour · Volatility Spike</button>
+              </div>
+            </div>
           </div>
         </div>
 
-        <button class="btn btn-primary" onclick="executeOneClickHedge()">
+        <button class="btn btn-platinum" onclick="executeOneClickHedge()">
           Hedge My Perp · Lock pm-AMM Shield
         </button>
 
         <div id="receiptBox" class="recessed-tray receipt-box"></div>
 
-        <details style="margin-top: 12px;">
-          <summary>Advanced: OrbitFlare RPC & Devnet Program ID</summary>
-          <div class="recessed-tray" style="padding: 10px;">
-            <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 5px;">
-              Active Program ID: <span id="programIdText" style="font-family: var(--font-mono); color: var(--text-primary);">ShLd111...</span>
+        <details style="margin-top: 14px;">
+          <summary>Advanced · OrbitFlare RPC & Devnet Program ID</summary>
+          <div class="recessed-tray" style="padding: 12px; margin-top: 6px;">
+            <div style="font-family:var(--font-mono); font-size: 10.5px; color: var(--text-muted); margin-bottom: 8px;">
+              Active Program: <span id="programIdText" style="color: var(--text-platinum);">ShLd111...</span>
             </div>
             <div class="rpc-bar" style="margin-bottom: 8px;">
-              <input id="customProgramInput" class="steel-input" placeholder="Paste Solana Playground Devnet Program ID" />
+              <input id="customProgramInput" class="titanium-input" placeholder="Paste Solana Playground Devnet Program ID" />
               <button class="btn" onclick="applyCustomProgramId()">Set Program</button>
             </div>
             <div class="rpc-bar">
-              <input id="customRpcInput" class="steel-input" placeholder="https://api.devnet.solana.com (or OrbitFlare Free RPC URL)" />
+              <input id="customRpcInput" class="titanium-input" placeholder="https://api.devnet.solana.com (or OrbitFlare Free RPC)" />
               <button class="btn" onclick="applyCustomRpc()">Set RPC</button>
             </div>
           </div>
         </details>
       </section>
 
-      <!-- Right: Clear Liquidation Shield Visual Comparison -->
+      <!-- Right: Liquidation Comparison & Interactive Curve -->
       <section class="titanium-card panel">
-        <div class="panel-title">
-          <span>2. Without Shield vs With pm-AMM Shield</span>
-          <span id="impliedProbPill" class="pill">Event Prob: 50.0%</span>
+        <div class="panel-head">
+          <span class="panel-title">02 · Without Shield vs With pm-AMM Shield</span>
+          <span id="impliedProbPill" class="status-pill">Event Prob: 18.9%</span>
         </div>
 
         <div class="compare-grid">
           <div class="compare-card unshielded">
-            <div class="compare-label" style="color: var(--danger);">Unshielded Perp Position</div>
+            <div class="compare-label" style="color: var(--risk-line);">Without Shield</div>
             <div id="unshieldedLiq" class="compare-big">$182.00</div>
             <div id="unshieldedSub" class="compare-sub">Position liquidated if spot drops -9.0%</div>
           </div>
 
           <div class="compare-card shielded">
-            <div class="compare-label" style="color: var(--emerald);">With PredictSpark pm-AMM Shield</div>
-            <div id="shieldedLiq" class="compare-big">$181.03</div>
-            <div id="shieldedSub" class="compare-sub">+$99.50 crash payout saves margin on -8% shock</div>
+            <div class="compare-label" style="color: var(--safe-line);">With PredictSpark Shield</div>
+            <div id="shieldedLiq" class="compare-big">$177.79</div>
+            <div id="shieldedSub" class="compare-sub">+$260.50 crash payout saves margin on -8% shock</div>
           </div>
         </div>
 
         <div class="kpi-strip">
           <div class="recessed-tray kpi-box">
             <div class="kpi-k">Crash Payout Shares</div>
-            <div id="kpiShares" class="kpi-v">99.50 YES</div>
+            <div id="kpiShares" class="kpi-v">260.50 YES</div>
           </div>
           <div class="recessed-tray kpi-box">
             <div class="kpi-k">Cost Per $1 Payout</div>
-            <div id="kpiPrice" class="kpi-v">$0.5025</div>
+            <div id="kpiPrice" class="kpi-v">$0.1919</div>
           </div>
           <div class="recessed-tray kpi-box">
             <div class="kpi-k">Pool Depth (L√τ)</div>
@@ -386,24 +739,24 @@
         </div>
 
         <div class="recessed-tray canvas-wrap">
-          <div style="display:flex; justify-content:space-between; font-size:11.5px; color:var(--text-secondary); margin-bottom:8px;">
-            <span>Account Equity Across -20% to +20% Shock Scenarios</span>
-            <span><span style="color:#ef4444;">■ Unshielded</span> &nbsp; <span style="color:#10b981;">■ With pm-AMM Shield</span></span>
+          <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:10.5px; color:var(--text-slate); margin-bottom:10px;">
+            <span>ACCOUNT EQUITY ACROSS -20% TO +20% SHOCK SCENARIOS</span>
+            <span><span style="color:#F87171;">■</span> Unshielded &nbsp; <span style="color:#34D399;">■</span> ShieldPerp Protected</span>
           </div>
           <canvas id="shockCanvas" width="760" height="260"></canvas>
         </div>
 
         <details>
-          <summary>How Your Shield Works (Plain English + On-Chain Details)</summary>
-          <div class="recessed-tray" style="padding: 12px; font-size: 12.5px; color: var(--text-secondary);">
-            <p style="margin-bottom: 6px;">
-              • <strong>Automatic Cushion When Volatility Hits:</strong> Instead of getting liquidated on a sharp macro wick, your small upfront Shield pays out up to <strong>$1.00 per share</strong> if the trigger hits—helping keep your perp margin alive.
+          <summary>How Your Shield Works (Plain English + On-Chain Proof)</summary>
+          <div class="recessed-tray" style="padding: 14px; margin-top: 6px; font-size: 13px; color: var(--text-slate);">
+            <p style="margin-bottom: 8px;">
+              • <strong style="color:var(--text);">Keep Your Trade Open Through Volatility:</strong> Instead of getting wicked out by a stop-loss at the bottom, your fixed-cost Shield pays out cash directly when a flash drop hits—cushioning your margin automatically.
             </p>
-            <p style="margin-bottom: 6px;">
-              • <strong>Fair Time-Aware Pricing (PredictSpark pm-AMM):</strong> Priced on-chain using fixed-point Gaussian depth <code style="color:var(--cyan)">Φ((y - x) / (L√τ))</code> so spreads stay tight around news catalysts without needing an options orderbook.
+            <p style="margin-bottom: 8px;">
+              • <strong style="color:var(--text);">Fair Time-Aware Pricing (PredictSpark pm-AMM):</strong> Computed deterministically inside Rust Anchor (<code style="color:var(--text-platinum);">Φ((y - x) / (L√τ))</code>) so tail crash insurance stays liquid without illiquid options orderbooks.
             </p>
             <p>
-              • <strong>Zero Fee for Verified Humans (World ID + Solflare):</strong> Verify once with World ID to drop protocol fees from 30 bps to <strong>0 bps</strong>, then approve in one Solflare/Phantom click for under $0.001 on Solana.
+              • <strong style="color:var(--text);">World ID + Solflare UX:</strong> Verified humans unlock a <strong style="color:var(--text);">0 bps protocol fee</strong> (stored via PDA nullifier) and sign in one tap for under $0.001 on Solana.
             </p>
           </div>
         </details>
@@ -414,15 +767,15 @@
     <section class="judge-grid">
       <div class="titanium-card judge-badge">
         <strong>PredictSpark · pm-AMM</strong>
-        <span>Deterministic Rust SBF Gaussian AMM L√(T - t) protecting LPs & Perps.</span>
+        <span>Deterministic Rust Gaussian invariant L√(T - t) protecting traders & LPs.</span>
       </div>
       <div class="titanium-card judge-badge">
-        <strong>Phoenix · Orderbook Perps</strong>
-        <span>One-click binary shield built around leveraged Solana orderbook exposure.</span>
+        <strong>Phoenix · Perp Traders</strong>
+        <span>Insure leveraged orderbook exposure against macro shocks in one tap.</span>
       </div>
       <div class="titanium-card judge-badge">
-        <strong>Solflare · 1-Click UX</strong>
-        <span>Crystal-clear liquidation diff preview + Borsh PDA receipt signing.</span>
+        <strong>Solflare · 1-Click Escrow</strong>
+        <span>Clear before/after safe price preview + atomic Devnet SOL vault settlement.</span>
       </div>
       <div class="titanium-card judge-badge">
         <strong>World · Verified Human</strong>
@@ -434,6 +787,7 @@
   <script>
     const state = {
       isLong: true,
+      tauHours: 24,
       worldVerified: false,
       worldNullifierHex: "0".repeat(64),
       walletPubkey: null,
@@ -442,6 +796,26 @@
       rpcUrl: "https://api.devnet.solana.com",
       latestCurve: null,
     };
+
+    function toggleTauMenu() {
+      document.getElementById("tauSelectMenu").classList.toggle("open");
+    }
+
+    function selectTau(hours, label, btnEl) {
+      state.tauHours = hours;
+      document.getElementById("tauSelectLabel").textContent = label;
+      document.querySelectorAll(".ti-select-opt").forEach((o) => o.classList.remove("selected"));
+      if (btnEl) btnEl.classList.add("selected");
+      document.getElementById("tauSelectMenu").classList.remove("open");
+      refreshQuote();
+    }
+
+    document.addEventListener("click", (e) => {
+      const wrap = document.querySelector(".ti-select-wrap");
+      if (wrap && !wrap.contains(e.target)) {
+        document.getElementById("tauSelectMenu").classList.remove("open");
+      }
+    });
 
     async function loadConfigAndPrices() {
       try {
@@ -488,15 +862,14 @@
 
     function setDirection(isLong) {
       state.isLong = isLong;
-      const bL = document.getElementById("btnLong");
-      const bS = document.getElementById("btnShort");
-      bL.className = isLong ? "seg-btn active-long" : "seg-btn";
-      bS.className = !isLong ? "seg-btn active-short" : "seg-btn";
+      document.getElementById("btnLong").className = isLong ? "seg-btn active" : "seg-btn";
+      document.getElementById("btnShort").className = !isLong ? "seg-btn active" : "seg-btn";
       refreshQuote();
     }
 
     async function toggleWorldId() {
       const addr = state.walletPubkey || "DemoTrader1111111111111111111111111111111";
+      const btn = document.getElementById("worldBtn");
       if (!state.worldVerified) {
         const res = await fetch("/api/world-id/verify", {
           method: "POST",
@@ -506,17 +879,15 @@
         const data = await res.json();
         state.worldVerified = true;
         state.worldNullifierHex = data.world_nullifier_hex;
-        document.getElementById("worldDot").textContent = "✓";
-        document.getElementById("worldText").textContent = "Verified Human (0 bps)";
-        document.getElementById("feeBadge").textContent = "0 bps World ID Perk";
-        document.getElementById("feeBadge").className = "pill live";
+        btn.classList.add("on");
+        document.getElementById("worldText").textContent = "Verified Human · 0 bps";
+        document.getElementById("feeBadge").textContent = "0 bps World ID";
       } else {
         state.worldVerified = false;
         state.worldNullifierHex = "0".repeat(64);
-        document.getElementById("worldDot").textContent = "○";
-        document.getElementById("worldText").textContent = "Verify Human (0 bps Fee)";
+        btn.classList.remove("on");
+        document.getElementById("worldText").textContent = "World ID · 0 bps Fee";
         document.getElementById("feeBadge").textContent = "30 bps Std Fee";
-        document.getElementById("feeBadge").className = "pill warn";
       }
       refreshQuote();
     }
@@ -529,14 +900,14 @@
           state.walletProvider = provider;
           state.walletPubkey = provider.publicKey.toString();
           document.getElementById("walletBtn").textContent =
-            `${state.walletPubkey.slice(0, 4)}...${state.walletPubkey.slice(-4)} (Connected)`;
+            `${state.walletPubkey.slice(0, 4)}...${state.walletPubkey.slice(-4)} · Connected`;
           return;
         } catch (err) {
           console.warn("Wallet connect declined:", err);
         }
       }
       state.walletPubkey = "DemoSolflareTrdr111111111111111111111111111";
-      document.getElementById("walletBtn").textContent = "Demo Wallet Mode (Install Solflare)";
+      document.getElementById("walletBtn").textContent = "Demo Wallet · Install Solflare";
     }
 
     function applyCustomRpc() {
@@ -544,7 +915,7 @@
       if (!val) return;
       state.rpcUrl = val;
       const isOrbit = val.toLowerCase().includes("orbit");
-      document.getElementById("rpcPill").textContent = isOrbit ? "Devnet · OrbitFlare Custom RPC" : "Devnet · Custom RPC Active";
+      document.getElementById("rpcPill").innerHTML = `<span class="status-dot"></span> ${isOrbit ? "Devnet · OrbitFlare Custom" : "Devnet · Custom RPC"}`;
     }
 
     function applyCustomProgramId() {
@@ -576,7 +947,7 @@
         hedge_usdc: parseFloat(document.getElementById("hedgeUsdc").value) || 50,
         is_long_perp: state.isLong,
         world_human_verified: state.worldVerified,
-        tau_hours: parseFloat(document.getElementById("tauHours").value) || 24,
+        tau_hours: state.tauHours,
         liquidity_l_usd: 10000,
         trigger_drop_pct: parseFloat(document.getElementById("triggerDrop").value) || 8,
       };
@@ -630,32 +1001,29 @@
         ...curve.map((p) => Math.max(p.unshielded_equity_usd, p.shielded_equity_usd))
       );
 
-      // Grid lines
-      ctx.strokeStyle = "#192230";
+      ctx.strokeStyle = "rgba(200, 220, 240, 0.08)";
       ctx.lineWidth = 1;
       for (let i = 0; i <= 4; i++) {
         const y = padT + (plotH * i) / 4;
         ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
         const val = Math.round(maxEq * (1 - i / 4));
-        ctx.fillStyle = "#64748b";
-        ctx.font = "11px monospace";
+        ctx.fillStyle = "#64748B";
+        ctx.font = "11px 'JetBrains Mono', monospace";
         ctx.fillText(`$${val}`, 6, y + 4);
       }
 
       const xFor = (idx) => padL + (idx / Math.max(1, curve.length - 1)) * plotW;
       const yFor = (eq) => padT + plotH * (1 - Math.min(1, Math.max(0, eq / maxEq)));
 
-      // X axis labels
-      ctx.fillStyle = "#64748b";
+      ctx.fillStyle = "#64748B";
       curve.forEach((p, i) => {
         if (i % 4 === 0 || i === curve.length - 1) {
           ctx.fillText(`${p.shock_pct > 0 ? "+" : ""}${p.shock_pct}%`, xFor(i) - 12, h - 10);
         }
       });
 
-      // Unshielded line
-      ctx.strokeStyle = "#ef4444";
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "#F87171";
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       curve.forEach((p, i) => {
         const x = xFor(i), y = yFor(p.unshielded_equity_usd);
@@ -663,9 +1031,8 @@
       });
       ctx.stroke();
 
-      // Shielded line
-      ctx.strokeStyle = "#10b981";
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#34D399";
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
       curve.forEach((p, i) => {
         const x = xFor(i), y = yFor(p.shielded_equity_usd);
@@ -711,7 +1078,7 @@
 
       if (state.walletProvider && window.solanaWeb3 && !state.programId.startsWith("ShLd111")) {
         try {
-          box.innerHTML = `<div style="color: var(--cyan); font-weight: 700;">⏳ Preparing Solflare Devnet transaction (${(txMeta.stake_lamports / 1e9).toFixed(4)} SOL shield escrow)...</div>`;
+          box.innerHTML = `<div style="color: var(--text); font-weight: 700;">Preparing Solflare Devnet transaction (${(txMeta.stake_lamports / 1e9).toFixed(4)} SOL shield escrow)...</div>`;
           const web3 = window.solanaWeb3;
           const enc = new TextEncoder();
           const programPubkey = new web3.PublicKey(state.programId);
@@ -764,26 +1131,26 @@
 
           const sent = await state.walletProvider.signAndSendTransaction(tx);
           const sig = sent.signature || sent;
-          statusHtml = `<span style="color:var(--emerald); font-weight:700;">Confirmed on Solana Devnet!</span>`;
-          txLinkHtml = `<div style="margin-top:4px;"><a href="https://explorer.solana.com/tx/${sig}?cluster=devnet" target="_blank" rel="noopener">View Live Transaction on Solana Explorer ↗</a></div>`;
+          statusHtml = `<span style="color:var(--safe-line); font-weight:700;">Confirmed on Solana Devnet</span>`;
+          txLinkHtml = `<div style="margin-top:6px;"><a href="https://explorer.solana.com/tx/${sig}?cluster=devnet" target="_blank" rel="noopener">View Live Transaction on Solana Explorer ↗</a></div>`;
         } catch (err) {
-          statusHtml = `<span style="color:var(--amber);">Wallet/RPC aborted or failed: ${err.message || err}</span>`;
+          statusHtml = `<span style="color:var(--risk-line);">Wallet/RPC aborted or failed: ${err.message || err}</span>`;
         }
       } else if (!state.walletProvider) {
-        statusHtml = `Connect Solflare/Phantom + set deployed Playground Program ID to send live on Devnet.`;
+        statusHtml = `Connect Solflare + set deployed Playground Program ID to send live on Devnet.`;
       }
 
       box.innerHTML = `
-        <div style="color: var(--emerald); font-weight: 700; margin-bottom: 5px;">✓ Shield Quote & TX Ready · Receipt #${hedgeId} (${multStr} Protection)</div>
-        <div style="color: var(--text-primary); margin-bottom: 4px;">If the ${inputs.trigger_drop_pct}% shock hits, your Shield pays <strong>${payoutStr}</strong> (new safe liquidation: <strong>${safeLiq}</strong>).</div>
+        <div style="color: var(--safe-line); font-weight: 700; margin-bottom: 6px;">SHIELD LOCKED · RECEIPT #${hedgeId} (${multStr} PROTECTION)</div>
+        <div style="color: var(--text); margin-bottom: 4px;">If the ${inputs.trigger_drop_pct}% shock hits, your Shield pays <strong>${payoutStr}</strong> (new safe liquidation: <strong>${safeLiq}</strong>).</div>
         <div>Status: ${statusHtml}</div>
         ${txLinkHtml}
-        <details style="margin-top: 6px;">
-          <summary style="padding: 2px 0; font-size: 11px;">Inspect On-Chain Anchor Instruction & Escrow</summary>
-          <div style="margin-top: 4px; font-size: 11px;">
+        <details style="margin-top: 8px;">
+          <summary style="padding: 2px 0; font-size: 10px;">Inspect On-Chain Anchor Instruction & Escrow</summary>
+          <div style="margin-top: 4px; font-size: 10.5px;">
             <div>Program: ${state.programId} · RPC: ${state.rpcUrl}</div>
             <div>Escrow: ${(txMeta.stake_lamports / 1e9).toFixed(4)} SOL · Fee Tier: ${state.worldVerified ? "0 bps (World ID Human)" : "30 bps Standard"}</div>
-            <div>Payload (base64): <span style="color:var(--text-primary); word-break:break-all;">${txMeta.data_base64}</span></div>
+            <div>Payload (base64): <span style="color:var(--text-platinum); word-break:break-all;">${txMeta.data_base64}</span></div>
           </div>
         </details>
       `;
