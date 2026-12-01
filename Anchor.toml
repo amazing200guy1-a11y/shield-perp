@@ -5,7 +5,7 @@ resolution = true
 skip-lint = false
 
 [programs.devnet]
-shield_perp = "ShLd111111111111111111111111111111111111111"
+shield_perp = "Fg1fKEPgxMy3J4FKJ3m7NjHRbeuBY3JhUtxadZoWbiee"
 
 [registry]
 url = "https://api.apr.dev"

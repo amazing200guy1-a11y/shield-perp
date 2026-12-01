@@ -4,7 +4,7 @@ use anchor_lang::system_program::{transfer, Transfer};
 pub mod pm_amm_math;
 use pm_amm_math::{initial_tail_skew_e6, pm_amm_implied_prob_e6, quote_pm_shares_out, SCALE};
 
-declare_id!("ShLd111111111111111111111111111111111111111");
+declare_id!("Fg1fKEPgxMy3J4FKJ3m7NjHRbeuBY3JhUtxadZoWbiee");
 
 /// Devnet escrow scale: 1 USD (1_000_000 e6) = 100_000 lamports (0.0001 SOL)
 /// so a $50 shield transfers 0.005 SOL on Devnet without draining testnet wallets.

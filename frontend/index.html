@@ -684,7 +684,7 @@
           <summary>Advanced · OrbitFlare RPC & Devnet Program ID</summary>
           <div class="recessed-tray" style="padding: 12px; margin-top: 6px;">
             <div style="font-family:var(--font-mono); font-size: 10.5px; color: var(--text-muted); margin-bottom: 8px;">
-              Active Program: <span id="programIdText" style="color: var(--text-platinum);">ShLd111...</span>
+              Active Program: <span id="programIdText" style="color: var(--text-platinum);">Fg1fKEPgxMy3J4FKJ3m7NjHRbeuBY3JhUtxadZoWbiee</span>
             </div>
             <div class="rpc-bar" style="margin-bottom: 8px;">
               <input id="customProgramInput" class="titanium-input" placeholder="Paste Solana Playground Devnet Program ID" />
@@ -792,7 +792,7 @@
       worldNullifierHex: "0".repeat(64),
       walletPubkey: null,
       walletProvider: null,
-      programId: "ShLd111111111111111111111111111111111111111",
+      programId: "Fg1fKEPgxMy3J4FKJ3m7NjHRbeuBY3JhUtxadZoWbiee",
       rpcUrl: "https://api.devnet.solana.com",
       latestCurve: null,
     };
@@ -1073,10 +1073,10 @@
       const multStr = q ? `${q.payout_multiplier.toFixed(1)}x` : "5.0x";
       const safeLiq = q ? `$${q.shielded_liq_price_usd.toLocaleString()}` : "Protected";
 
-      let statusHtml = `Preview Ready · Deploy in Solana Playground & paste Program ID in Advanced to broadcast live on Devnet.`;
+      let statusHtml = `Connect Solflare at top-right to broadcast this shield live on Solana Devnet.`;
       let txLinkHtml = "";
 
-      if (state.walletProvider && window.solanaWeb3 && !state.programId.startsWith("ShLd111")) {
+      if (state.walletProvider && window.solanaWeb3 && state.programId && state.programId.length >= 32) {
         try {
           box.innerHTML = `<div style="color: var(--text); font-weight: 700;">Preparing Solflare Devnet transaction (${(txMeta.stake_lamports / 1e9).toFixed(4)} SOL shield escrow)...</div>`;
           const web3 = window.solanaWeb3;
@@ -1137,7 +1137,7 @@
           statusHtml = `<span style="color:var(--risk-line);">Wallet/RPC aborted or failed: ${err.message || err}</span>`;
         }
       } else if (!state.walletProvider) {
-        statusHtml = `Connect Solflare + set deployed Playground Program ID to send live on Devnet.`;
+        statusHtml = `Connect Solflare at the top-right to broadcast this hedge live on Devnet.`;
       }
 
       box.innerHTML = `

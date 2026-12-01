@@ -6,6 +6,6 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: SHIELD_PERP_PROGRAM_ID
-        value: ShLd111111111111111111111111111111111111111
+        value: Fg1fKEPgxMy3J4FKJ3m7NjHRbeuBY3JhUtxadZoWbiee
       - key: ORBITFLARE_RPC_URL
         value: https://api.devnet.solana.com

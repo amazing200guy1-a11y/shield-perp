@@ -5,6 +5,8 @@
 > Stay in your leveraged trade through sudden flash crashes—without getting wicked out by a stop-loss at the bottom.
 
 - **Live Demo:** https://shield-perp.onrender.com
+- **Live Devnet Program ID:** `Fg1fKEPgxMy3J4FKJ3m7NjHRbeuBY3JhUtxadZoWbiee` ([Solana Explorer](https://explorer.solana.com/address/Fg1fKEPgxMy3J4FKJ3m7NjHRbeuBY3JhUtxadZoWbiee?cluster=devnet))
+- **Deployment TX:** [`oiD2vj9w...88zCQ`](https://explorer.solana.com/tx/oiD2vj9wgKYaRsJiTjuw2D8WCvieGt9qoP8WtMiKkUTpAmu8a1pvh8fWWta8mfyE1kdWGdJ1fBar5fAWMp88zCQ?cluster=devnet)
 - **Built For:** Solana Perps & Prediction Markets Hackathon (Main Track + PredictSpark `pm-AMM` Bounty)
 
 ---

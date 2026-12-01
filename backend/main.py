@@ -24,7 +24,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_HTML = ROOT_DIR / "frontend" / "index.html"
 
 DEFAULT_PROGRAM_ID = os.getenv(
-    "SHIELD_PERP_PROGRAM_ID", "ShLd111111111111111111111111111111111111111"
+    "SHIELD_PERP_PROGRAM_ID", "Fg1fKEPgxMy3J4FKJ3m7NjHRbeuBY3JhUtxadZoWbiee"
 )
 DEFAULT_RPC_URL = os.getenv("ORBITFLARE_RPC_URL", "https://api.devnet.solana.com")
 
