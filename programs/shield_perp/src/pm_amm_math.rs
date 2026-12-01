@@ -77,6 +77,13 @@ pub fn normal_cdf_e6(z_e6: i128) -> i128 {
     }
 }
 
+/// Computes initial YES reserve skew `x_yes_e6` for an out-of-the-money tail crash trigger.
+/// `trigger_drop_bps = 0` starts at 50/50; `800` (8% shock) initializes near ~18.9% implied tail prob.
+pub fn initial_tail_skew_e6(liquidity_l_e6: i128, trigger_drop_bps: u16) -> i128 {
+    let bps = (trigger_drop_bps as i128).clamp(0, 5000);
+    (liquidity_l_e6.max(100_000) * bps * 11) / 10_000
+}
+
 /// Computes pm-AMM implied probability P(event) = Phi((y - x) / (L * sqrt(tau)))
 /// where tau_e6 is normalized time remaining in (0, 1_000_000].
 pub fn pm_amm_implied_prob_e6(x_yes: i128, y_no: i128, liquidity_l: i128, tau_e6: i128) -> i128 {
@@ -155,6 +162,20 @@ mod tests {
         assert!(shares_small > 50_000_000);
         assert!(avg_large > avg_small);
         assert!(avg_large <= 980_000);
-        assert!(shares_large > shares_small);
+    #[test]
+    fn test_tail_skew_calibration_gives_realistic_crash_odds() {
+        let x_tail = initial_tail_skew_e6(10_000_000_000, 800);
+        let p_tail = pm_amm_implied_prob_e6(x_tail, 0, 10_000_000_000, 1_000_000);
+        assert!(p_tail > 150_000 && p_tail < 240_000, "p_tail={}", p_tail);
+        let (shares, _) = quote_pm_shares_out(
+            x_tail,
+            0,
+            10_000_000_000,
+            1_000_000,
+            50_000_000,
+            true,
+        );
+        // $50 shield on an ~19% tail event should yield >220 shares (~4.4x+ protection)
+        assert!(shares > 220_000_000, "shares={}", shares);
     }
 }

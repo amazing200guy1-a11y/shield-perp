@@ -328,10 +328,14 @@
         <div id="receiptBox" class="recessed-tray receipt-box"></div>
 
         <details style="margin-top: 12px;">
-          <summary>Advanced: OrbitFlare RPC & Program Config</summary>
+          <summary>Advanced: OrbitFlare RPC & Devnet Program ID</summary>
           <div class="recessed-tray" style="padding: 10px;">
             <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 5px;">
-              Anchor Program ID: <span id="programIdText" style="font-family: var(--font-mono); color: var(--text-primary);">ShLd111...</span>
+              Active Program ID: <span id="programIdText" style="font-family: var(--font-mono); color: var(--text-primary);">ShLd111...</span>
+            </div>
+            <div class="rpc-bar" style="margin-bottom: 8px;">
+              <input id="customProgramInput" class="steel-input" placeholder="Paste Solana Playground Devnet Program ID" />
+              <button class="btn" onclick="applyCustomProgramId()">Set Program</button>
             </div>
             <div class="rpc-bar">
               <input id="customRpcInput" class="steel-input" placeholder="https://api.devnet.solana.com (or OrbitFlare Free RPC URL)" />
@@ -446,6 +450,7 @@
         state.programId = cfg.program_id;
         state.rpcUrl = cfg.default_rpc_url;
         document.getElementById("programIdText").textContent = cfg.program_id;
+        document.getElementById("customProgramInput").value = cfg.program_id;
         document.getElementById("customRpcInput").value = cfg.default_rpc_url;
       } catch (e) {}
 
@@ -540,6 +545,26 @@
       state.rpcUrl = val;
       const isOrbit = val.toLowerCase().includes("orbit");
       document.getElementById("rpcPill").textContent = isOrbit ? "Devnet · OrbitFlare Custom RPC" : "Devnet · Custom RPC Active";
+    }
+
+    function applyCustomProgramId() {
+      const val = document.getElementById("customProgramInput").value.trim();
+      if (!val) return;
+      state.programId = val;
+      document.getElementById("programIdText").textContent = val;
+    }
+
+    function u64LeBytes(num) {
+      const buf = new Uint8Array(8);
+      new DataView(buf.buffer).setBigUint64(0, BigInt(num), true);
+      return buf;
+    }
+
+    function base64ToBytes(b64) {
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
     }
 
     function readInputs() {
@@ -651,12 +676,19 @@
 
     async function executeOneClickHedge() {
       const inputs = readInputs();
+      const marketId = 101;
       const hedgeId = Math.floor(Date.now() / 1000);
       const res = await fetch("/api/tx/hedge-payload", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          market_id: marketId,
           hedge_id: hedgeId,
+          title: `${inputs.is_long_perp ? "LONG" : "SHORT"}-PERP Event Shield`,
+          entry_price_usd: inputs.entry_price_usd,
+          liquidity_l_usd: inputs.liquidity_l_usd,
+          trigger_drop_pct: inputs.trigger_drop_pct,
+          seed_vault_lamports: 20_000_000,
           perp_collateral_usd: inputs.perp_collateral_usd,
           leverage_x: inputs.leverage_x,
           hedge_usdc: inputs.hedge_usdc,
@@ -670,22 +702,87 @@
       box.className = "recessed-tray receipt-box show";
 
       const q = state.latestCurve?.quote;
-      const payoutStr = q ? `$${q.max_payout_usd.toFixed(2)}` : `$${(inputs.hedge_usdc * 1.98).toFixed(2)}`;
+      const payoutStr = q ? `$${q.max_payout_usd.toFixed(2)}` : `$${(inputs.hedge_usdc * 5.0).toFixed(2)}`;
+      const multStr = q ? `${q.payout_multiplier.toFixed(1)}x` : "5.0x";
       const safeLiq = q ? `$${q.shielded_liq_price_usd.toLocaleString()}` : "Protected";
-      let note = "Ready to sign on Devnet once your Playground Program ID is set";
+
+      let statusHtml = `Preview Ready · Deploy in Solana Playground & paste Program ID in Advanced to broadcast live on Devnet.`;
+      let txLinkHtml = "";
+
       if (state.walletProvider && window.solanaWeb3 && !state.programId.startsWith("ShLd111")) {
-        note = `Transaction ready for ${state.walletPubkey} via ${state.rpcUrl}`;
+        try {
+          box.innerHTML = `<div style="color: var(--cyan); font-weight: 700;">⏳ Preparing Solflare Devnet transaction (${(txMeta.stake_lamports / 1e9).toFixed(4)} SOL shield escrow)...</div>`;
+          const web3 = window.solanaWeb3;
+          const enc = new TextEncoder();
+          const programPubkey = new web3.PublicKey(state.programId);
+          const traderPubkey = new web3.PublicKey(state.walletPubkey);
+          const connection = new web3.Connection(state.rpcUrl, "confirmed");
+
+          const [marketPda] = web3.PublicKey.findProgramAddressSync(
+            [enc.encode("market"), traderPubkey.toBytes(), u64LeBytes(marketId)],
+            programPubkey
+          );
+          const [vaultPda] = web3.PublicKey.findProgramAddressSync(
+            [enc.encode("vault"), marketPda.toBytes()],
+            programPubkey
+          );
+          const [receiptPda] = web3.PublicKey.findProgramAddressSync(
+            [enc.encode("hedge"), marketPda.toBytes(), traderPubkey.toBytes(), u64LeBytes(hedgeId)],
+            programPubkey
+          );
+
+          const tx = new web3.Transaction();
+          const marketInfo = await connection.getAccountInfo(marketPda);
+          if (!marketInfo) {
+            tx.add(new web3.TransactionInstruction({
+              programId: programPubkey,
+              keys: [
+                { pubkey: marketPda, isSigner: false, isWritable: true },
+                { pubkey: vaultPda, isSigner: false, isWritable: true },
+                { pubkey: traderPubkey, isSigner: true, isWritable: true },
+                { pubkey: web3.SystemProgram.programId, isSigner: false, isWritable: false },
+              ],
+              data: base64ToBytes(txMeta.init_market_instruction.data_base64),
+            }));
+          }
+
+          tx.add(new web3.TransactionInstruction({
+            programId: programPubkey,
+            keys: [
+              { pubkey: marketPda, isSigner: false, isWritable: true },
+              { pubkey: vaultPda, isSigner: false, isWritable: true },
+              { pubkey: receiptPda, isSigner: false, isWritable: true },
+              { pubkey: traderPubkey, isSigner: true, isWritable: true },
+              { pubkey: web3.SystemProgram.programId, isSigner: false, isWritable: false },
+            ],
+            data: base64ToBytes(txMeta.data_base64),
+          }));
+
+          const latest = await connection.getLatestBlockhash("confirmed");
+          tx.recentBlockhash = latest.blockhash;
+          tx.feePayer = traderPubkey;
+
+          const sent = await state.walletProvider.signAndSendTransaction(tx);
+          const sig = sent.signature || sent;
+          statusHtml = `<span style="color:var(--emerald); font-weight:700;">Confirmed on Solana Devnet!</span>`;
+          txLinkHtml = `<div style="margin-top:4px;"><a href="https://explorer.solana.com/tx/${sig}?cluster=devnet" target="_blank" rel="noopener">View Live Transaction on Solana Explorer ↗</a></div>`;
+        } catch (err) {
+          statusHtml = `<span style="color:var(--amber);">Wallet/RPC aborted or failed: ${err.message || err}</span>`;
+        }
+      } else if (!state.walletProvider) {
+        statusHtml = `Connect Solflare/Phantom + set deployed Playground Program ID to send live on Devnet.`;
       }
 
       box.innerHTML = `
-        <div style="color: var(--emerald); font-weight: 700; margin-bottom: 5px;">✓ Shield Locked · Receipt #${hedgeId}</div>
+        <div style="color: var(--emerald); font-weight: 700; margin-bottom: 5px;">✓ Shield Quote & TX Ready · Receipt #${hedgeId} (${multStr} Protection)</div>
         <div style="color: var(--text-primary); margin-bottom: 4px;">If the ${inputs.trigger_drop_pct}% shock hits, your Shield pays <strong>${payoutStr}</strong> (new safe liquidation: <strong>${safeLiq}</strong>).</div>
-        <div>Status: ${note} · Fee Tier: ${state.worldVerified ? "0 bps (World ID Human)" : "30 bps Standard"}</div>
+        <div>Status: ${statusHtml}</div>
+        ${txLinkHtml}
         <details style="margin-top: 6px;">
-          <summary style="padding: 2px 0; font-size: 11px;">Inspect On-Chain Anchor Instruction & PDA</summary>
+          <summary style="padding: 2px 0; font-size: 11px;">Inspect On-Chain Anchor Instruction & Escrow</summary>
           <div style="margin-top: 4px; font-size: 11px;">
             <div>Program: ${state.programId} · RPC: ${state.rpcUrl}</div>
-            <div>Discriminator: 0x${txMeta.discriminator_hex}</div>
+            <div>Escrow: ${(txMeta.stake_lamports / 1e9).toFixed(4)} SOL · Fee Tier: ${state.worldVerified ? "0 bps (World ID Human)" : "30 bps Standard"}</div>
             <div>Payload (base64): <span style="color:var(--text-primary); word-break:break-all;">${txMeta.data_base64}</span></div>
           </div>
         </details>

@@ -11,6 +11,8 @@ from backend.pm_amm import (
     anchor_discriminator,
     compute_hedge_quote,
     encode_hedge_instruction_data,
+    encode_initialize_market_data,
+    initial_tail_skew_e6,
     normal_cdf_e6,
     pm_amm_implied_prob_e6,
     quote_pm_shares_out,
@@ -34,6 +36,11 @@ def test_fixed_point_parity_with_scripts_and_rust() -> None:
     p_far = pm_amm_implied_prob_e6(0, 5_000_000_000, 10_000_000_000, 1_000_000)
     p_near = pm_amm_implied_prob_e6(0, 5_000_000_000, 10_000_000_000, 160_000)
     assert p_near > p_far > 500_000
+
+    x_tail = initial_tail_skew_e6(10_000_000_000, 800)
+    assert x_tail == verify_pm_amm_math.initial_tail_skew_e6(10_000_000_000, 800)
+    shares_tail, _ = quote_pm_shares_out(x_tail, 0, 10_000_000_000, 1_000_000, 50_000_000, True)
+    assert shares_tail > 220_000_000
 
 
 def test_world_id_zero_fee_vs_standard_30bps() -> None:
@@ -113,6 +120,16 @@ def test_anchor_borsh_payload_length_and_discriminator() -> None:
     assert len(bytes.fromhex(tx["data_hex"])) == 67
     assert tx["args"]["hedge_id"] == 42
 
+    init_tx = encode_initialize_market_data(
+        market_id=101,
+        title="SOL-PERP Event Shield",
+        entry_price_usd=200.0,
+        liquidity_l_usd=10000.0,
+        trigger_drop_pct=8.0,
+    )
+    assert len(bytes.fromhex(init_tx["discriminator_hex"])) == 8
+    assert init_tx["args"]["trigger_drop_bps"] == 800
+
 
 def test_fastapi_endpoints_end_to_end() -> None:
     r_health = client.get("/api/health")
@@ -165,4 +182,6 @@ def test_fastapi_endpoints_end_to_end() -> None:
         },
     )
     assert r_tx.status_code == 200
-    assert len(r_tx.json()["data_hex"]) == 134
+    tx_json = r_tx.json()
+    assert len(tx_json["data_hex"]) == 134
+    assert "init_market_instruction" in tx_json

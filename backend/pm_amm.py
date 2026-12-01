@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import struct
+import time
 from typing import Any
 
 SCALE = 1_000_000
@@ -70,6 +71,12 @@ def normal_cdf_e6(z_e6: int) -> int:
     return (SCALE - cdf_pos) if neg else cdf_pos
 
 
+def initial_tail_skew_e6(liquidity_l_e6: int, trigger_drop_bps: int) -> int:
+    """Exact mirror of Rust initial_tail_skew_e6 for out-of-the-money crash triggers."""
+    bps = max(0, min(5000, int(trigger_drop_bps)))
+    return (max(100_000, liquidity_l_e6) * bps * 11) // 10_000
+
+
 def pm_amm_implied_prob_e6(x_yes: int, y_no: int, liquidity_l: int, tau_e6: int) -> int:
     """Exact mirror of Rust pm_amm_implied_prob_e6: Phi((y - x) / (L * sqrt(tau)))."""
     sqrt_tau_e3 = isqrt(max(10_000, tau_e6))
@@ -109,24 +116,23 @@ def compute_hedge_quote(
     liquidity_l_usd: float = 10_000.0,
     trigger_drop_pct: float = 8.0,
 ) -> dict[str, Any]:
-    """Quote a 1-click pm-AMM perp event shield and compute liquidation protection."""
+    """Quote a 1-click pm-AMM tail crash shield and compute liquidation buffer improvement."""
     tau_ratio = max(0.01, min(1.0, tau_hours / 24.0))
     tau_e6 = int(round(tau_ratio * SCALE))
     hedge_e6 = max(1_000_000, int(round(hedge_usdc * SCALE)))
     liq_l_e6 = max(100_000, int(round(liquidity_l_usd * SCALE)))
+    trigger_bps = max(0, min(5000, int(round(trigger_drop_pct * 100))))
 
     fee_bps = WORLD_ID_FEE_BPS if world_human_verified else STANDARD_FEE_BPS
     fee_e6 = (hedge_e6 * fee_bps) // 10_000
     net_hedge_e6 = max(1, hedge_e6 - fee_e6)
 
-    # Translate adverse mark drift relative to entry into pm-AMM reserve skew (y_no - x_yes)
-    # At entry == mark, reserve skew is 0 (exact P(event) = 0.50 parity with freshly initialized market).
+    # Calibrate initial reserve skew to out-of-the-money crash trigger distance (e.g. 8% -> ~18.9% prob -> ~5.2x payout)
+    x_yes_e6 = initial_tail_skew_e6(liq_l_e6, trigger_bps)
     drift_ratio = ((entry_price_usd - mark_price_usd) / max(1e-6, entry_price_usd)) * (
         1.0 if is_long_perp else -1.0
     )
-    skew_e6 = int(round(drift_ratio * liq_l_e6 * 3.0))
-    x_yes_e6 = max(0, -skew_e6)
-    y_no_e6 = max(0, skew_e6)
+    y_no_e6 = max(0, int(round(drift_ratio * liq_l_e6 * 11.0)))
 
     implied_prob_e6 = pm_amm_implied_prob_e6(x_yes_e6, y_no_e6, liq_l_e6, tau_e6)
     shares_out_e6, avg_price_e6 = quote_pm_shares_out(
@@ -137,6 +143,7 @@ def compute_hedge_quote(
     avg_price = avg_price_e6 / SCALE
     max_payout_usd = shares_out
     net_gain_on_trigger_usd = max_payout_usd - hedge_usdc
+    payout_multiplier = max_payout_usd / max(1e-6, hedge_usdc)
     effective_l = liquidity_l_usd * (tau_ratio**0.5)
 
     notional_usd = perp_collateral_usd * leverage_x
@@ -161,6 +168,7 @@ def compute_hedge_quote(
         "perp_collateral_usd": round(perp_collateral_usd, 2),
         "perp_notional_usd": round(notional_usd, 2),
         "hedge_usdc": round(hedge_usdc, 2),
+        "stake_lamports": max(100_000, hedge_e6 // 10),
         "world_human_verified": world_human_verified,
         "fee_bps": fee_bps,
         "protocol_fee_usd": round(fee_e6 / SCALE, 4),
@@ -169,6 +177,7 @@ def compute_hedge_quote(
         "pm_shares_out": round(shares_out, 2),
         "max_payout_usd": round(max_payout_usd, 2),
         "net_shield_gain_usd": round(net_gain_on_trigger_usd, 2),
+        "payout_multiplier": round(payout_multiplier, 2),
         "effective_liquidity_l_usd": round(effective_l, 2),
         "tau_hours": tau_hours,
         "trigger_drop_pct": trigger_drop_pct,
@@ -244,6 +253,54 @@ def anchor_discriminator(ix_name: str) -> bytes:
     return hashlib.sha256(f"global:{ix_name}".encode("utf-8")).digest()[:8]
 
 
+def encode_initialize_market_data(
+    market_id: int,
+    title: str,
+    entry_price_usd: float,
+    liquidity_l_usd: float,
+    trigger_drop_pct: float,
+    expiry_ts: int | None = None,
+    max_staleness_sec: int = 86_400,
+    seed_vault_lamports: int = 20_000_000,
+) -> dict[str, Any]:
+    """Serialize Anchor Borsh bytes for `initialize_shield_market`."""
+    disc = anchor_discriminator("initialize_shield_market")
+    title_bytes = title[:64].encode("utf-8")
+    entry_e6 = max(1, int(round(entry_price_usd * SCALE)))
+    liq_e6 = max(100_000, int(round(liquidity_l_usd * SCALE)))
+    exp = int(expiry_ts or (time.time() + 86_400))
+    trigger_bps = max(0, min(5000, int(round(trigger_drop_pct * 100))))
+
+    payload = (
+        disc
+        + struct.pack("<Q", market_id)
+        + struct.pack("<I", len(title_bytes))
+        + title_bytes
+        + struct.pack("<Q", entry_e6)
+        + struct.pack("<Q", liq_e6)
+        + struct.pack("<q", exp)
+        + struct.pack("<q", max_staleness_sec)
+        + struct.pack("<H", trigger_bps)
+        + struct.pack("<Q", seed_vault_lamports)
+    )
+    return {
+        "instruction": "initialize_shield_market",
+        "discriminator_hex": disc.hex(),
+        "data_base64": base64.b64encode(payload).decode("ascii"),
+        "data_hex": payload.hex(),
+        "args": {
+            "market_id": market_id,
+            "title": title[:64],
+            "entry_price_e6": entry_e6,
+            "liquidity_l_e6": liq_e6,
+            "expiry_ts": exp,
+            "max_staleness_sec": max_staleness_sec,
+            "trigger_drop_bps": trigger_bps,
+            "seed_vault_lamports": seed_vault_lamports,
+        },
+    }
+
+
 def encode_hedge_instruction_data(
     hedge_id: int,
     perp_collateral_usd: float,
@@ -275,6 +332,7 @@ def encode_hedge_instruction_data(
         "discriminator_hex": disc.hex(),
         "data_base64": base64.b64encode(payload).decode("ascii"),
         "data_hex": payload.hex(),
+        "stake_lamports": max(100_000, hedge_e6 // 10),
         "args": {
             "hedge_id": hedge_id,
             "perp_collateral_e6": perp_e6,
@@ -286,6 +344,7 @@ def encode_hedge_instruction_data(
         },
         "pda_seeds": {
             "market": ["market", "<authority_pubkey>", "u64_le(market_id)"],
+            "vault": ["vault", "<market_pda>"],
             "receipt": [
                 "hedge",
                 "<market_pda>",

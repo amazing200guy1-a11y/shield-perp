@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from backend.pm_amm import (
     compute_hedge_quote,
     encode_hedge_instruction_data,
+    encode_initialize_market_data,
     simulate_crash_curve,
 )
 from backend.pyth_feed import fetch_pyth_prices
@@ -61,7 +62,13 @@ class WorldVerifyRequest(BaseModel):
 
 
 class HedgeTxPayloadRequest(BaseModel):
+    market_id: int = Field(101, ge=1)
     hedge_id: int = Field(1, ge=1)
+    title: str = "SOL-PERP Event Shield (24h)"
+    entry_price_usd: float = Field(200.0, gt=0)
+    liquidity_l_usd: float = Field(10000.0, ge=100.0)
+    trigger_drop_pct: float = Field(8.0, ge=0.0, le=50.0)
+    seed_vault_lamports: int = Field(20_000_000, ge=0)
     perp_collateral_usd: float = Field(1000.0, gt=0)
     leverage_x: int = Field(10, ge=1, le=50)
     hedge_usdc: float = Field(50.0, gt=0)
@@ -137,4 +144,25 @@ async def world_id_verify(req: WorldVerifyRequest) -> dict[str, object]:
 
 @app.post("/api/tx/hedge-payload")
 async def build_hedge_payload(req: HedgeTxPayloadRequest) -> dict[str, object]:
-    return encode_hedge_instruction_data(**req.model_dump())
+    hedge_ix = encode_hedge_instruction_data(
+        hedge_id=req.hedge_id,
+        perp_collateral_usd=req.perp_collateral_usd,
+        leverage_x=req.leverage_x,
+        hedge_usdc=req.hedge_usdc,
+        is_long_perp=req.is_long_perp,
+        world_human_verified=req.world_human_verified,
+        world_nullifier_hex=req.world_nullifier_hex,
+    )
+    init_ix = encode_initialize_market_data(
+        market_id=req.market_id,
+        title=req.title,
+        entry_price_usd=req.entry_price_usd,
+        liquidity_l_usd=req.liquidity_l_usd,
+        trigger_drop_pct=req.trigger_drop_pct,
+        seed_vault_lamports=req.seed_vault_lamports,
+    )
+    return {
+        **hedge_ix,
+        "market_id": req.market_id,
+        "init_market_instruction": init_ix,
+    }

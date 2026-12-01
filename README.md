@@ -18,8 +18,8 @@ Trying to hedge that short window with crypto options is painful: wide spreads, 
 
 Here is what happens in **3 seconds**:
 1. **Pick Your Position:** Select `SOL 10x Long` (or enter your collateral, leverage, and direction).
-2. **See the Clear Difference:** Instantly compare **Without Shield** (liquidated at `-9.0%`) vs. **With Shield** (your `$50` protection pays out **`+$99.50`** on an `-8%` flash drop, cushioning your margin so your Perp survives the wick).
-3. **Click Once to Lock:** Connect **Solflare** (or Phantom), click **"Hedge My Perp"**, and you're covered.
+2. **See the Clear Difference:** Instantly compare **Without Shield** (liquidated at `-9.0%` = `$182.00`) vs. **With Shield** (your `$50` tail-strike protection pays out **`$260.50` (`5.21x`)** on an `-8%` flash drop, lowering your safe liquidation down to **`$177.79`**).
+3. **Click Once to Lock:** Connect **Solflare** (or Phantom), click **"Hedge My Perp"**, and approve a single Devnet transaction with real SOL vault escrow.
 
 No Greeks. No PhD required. Just your normal Perp trade—with a safety net when volatility hits.
 
