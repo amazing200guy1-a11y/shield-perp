@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 import hashlib
 import os
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+
+from backend.autonomous_risk_monitor import risk_monitor
 
 from backend.pm_amm import (
     compute_hedge_quote,
@@ -28,11 +31,47 @@ DEFAULT_PROGRAM_ID = os.getenv(
 )
 DEFAULT_RPC_URL = os.getenv("ORBITFLARE_RPC_URL", "https://api.devnet.solana.com")
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    risk_monitor.start()
+    try:
+        yield
+    finally:
+        await risk_monitor.stop()
+
+
 app = FastAPI(
     title="ShieldPerp API",
     description="One-Click pm-AMM Event Hedging for Solana Perp Traders (PredictSpark + Phoenix + Solflare + World ID)",
     version="1.0.0",
+    lifespan=lifespan,
 )
+
+
+@app.get("/api/autonomous/status")
+async def autonomous_status() -> dict[str, object]:
+    return risk_monitor.get_status()
+
+
+@app.post("/api/autonomous/pause")
+async def autonomous_pause() -> dict[str, object]:
+    risk_monitor.pause()
+    return risk_monitor.get_status()
+
+
+@app.post("/api/autonomous/resume")
+async def autonomous_resume() -> dict[str, object]:
+    risk_monitor.resume()
+    return risk_monitor.get_status()
+
+
+@app.post("/api/autonomous/trigger")
+async def autonomous_trigger() -> dict[str, object]:
+    try:
+        entry = await risk_monitor.run_cycle_once()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Autonomous cycle failed: {exc}") from exc
+    return {"entry": entry, "status": risk_monitor.get_status()}
 
 app.add_middleware(
     CORSMiddleware,

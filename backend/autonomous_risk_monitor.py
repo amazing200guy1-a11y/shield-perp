@@ -1,0 +1,92 @@
+"""Autonomous Risk Monitor Daemon for ShieldPerp: continuous Pyth Sense -> pm-AMM Hedge Eval -> Ledger."""
+
+from __future__ import annotations
+
+import asyncio
+from collections import deque
+from datetime import datetime, timezone
+import os
+from typing import Any
+
+from backend.pm_amm import compute_hedge_quote
+from backend.pyth_feed import fetch_pyth_prices
+
+DEFAULT_INTERVAL_SEC = int(os.getenv("SHIELD_MONITOR_INTERVAL_SEC", "45"))
+
+
+class AutonomousRiskMonitor:
+    """Continuously monitors Pyth prices and computes autonomous pm-AMM hedge triggers."""
+
+    def __init__(self, interval_sec: int = DEFAULT_INTERVAL_SEC) -> None:
+        self.interval_sec = max(15, interval_sec)
+        self.running = True
+        self.cycle_count = 0
+        self.last_error: str | None = None
+        self.ledger: deque[dict[str, Any]] = deque(maxlen=25)
+        self._task: asyncio.Task[None] | None = None
+
+    def start(self) -> None:
+        if self._task is None or self._task.done():
+            self._task = asyncio.create_task(self._run_loop())
+
+    async def stop(self) -> None:
+        if self._task and not self._task.done():
+            self._task.cancel()
+            try:
+                await self._task
+            except asyncio.CancelledError:
+                pass
+
+    def pause(self) -> None:
+        self.running = False
+
+    def resume(self) -> None:
+        self.running = True
+
+    async def run_cycle_once(self) -> dict[str, Any]:
+        self.cycle_count += 1
+        ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+
+        prices = await fetch_pyth_prices()
+        sol_price = float(prices.get("SOL", {}).get("price") or 180.0)
+        quote = compute_hedge_quote(
+            notional_usd=10_000.0,
+            leverage=10.0,
+            crash_prob=0.22,
+            coverage_ratio=0.5,
+        )
+
+        entry = {
+            "cycle": self.cycle_count,
+            "timestamp": ts,
+            "sol_price_usd": round(sol_price, 2),
+            "reference_notional_usd": 10_000.0,
+            "leverage": 10.0,
+            "recommended_hedge_cost_usd": quote.get("hedge_cost_usd"),
+            "max_payout_usd": quote.get("max_payout_usd"),
+            "status": "HEDGE_STAGED" if sol_price < 150.0 else "MONITORING_SAFE",
+        }
+        self.ledger.appendleft(entry)
+        self.last_error = None
+        return entry
+
+    async def _run_loop(self) -> None:
+        while True:
+            if self.running:
+                try:
+                    await self.run_cycle_once()
+                except Exception as exc:
+                    self.last_error = str(exc)
+            await asyncio.sleep(self.interval_sec)
+
+    def get_status(self) -> dict[str, Any]:
+        return {
+            "running": self.running,
+            "interval_sec": self.interval_sec,
+            "cycle_count": self.cycle_count,
+            "last_error": self.last_error,
+            "ledger": list(self.ledger),
+        }
+
+
+risk_monitor = AutonomousRiskMonitor()
