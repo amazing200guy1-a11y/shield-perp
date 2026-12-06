@@ -48,23 +48,27 @@ class AutonomousRiskMonitor:
         ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
 
         prices = await fetch_pyth_prices()
-        sol_price = float(prices.get("SOL", {}).get("price") or 180.0)
+        sol_feed = prices.get("feeds", {}).get("SOL/USD", {})
+        sol_price = float(sol_feed.get("price_usd") or 198.40)
+        entry_price = round(sol_price * 1.03, 4)
         quote = compute_hedge_quote(
-            notional_usd=10_000.0,
-            leverage=10.0,
-            crash_prob=0.22,
-            coverage_ratio=0.5,
+            entry_price_usd=entry_price,
+            mark_price_usd=sol_price,
+            perp_collateral_usd=1_000.0,
+            leverage_x=10,
+            hedge_usdc=40.0,
         )
 
         entry = {
             "cycle": self.cycle_count,
             "timestamp": ts,
-            "sol_price_usd": round(sol_price, 2),
-            "reference_notional_usd": 10_000.0,
-            "leverage": 10.0,
-            "recommended_hedge_cost_usd": quote.get("hedge_cost_usd"),
-            "max_payout_usd": quote.get("max_payout_usd"),
-            "status": "HEDGE_STAGED" if sol_price < 150.0 else "MONITORING_SAFE",
+            "pyth_status": prices.get("status", "live"),
+            "sol_price_usd": round(sol_price, 4),
+            "reference_notional_usd": quote.get("perp_notional_usd"),
+            "leverage_x": 10,
+            "hedge_usdc": quote.get("hedge_usdc"),
+            "implied_prob": quote.get("implied_prob"),
+            "status": "HEDGE_STAGED" if sol_price < entry_price * 0.96 else "MONITORING_SAFE",
         }
         self.ledger.appendleft(entry)
         self.last_error = None
