@@ -49,6 +49,14 @@ Buying a `$25–$50` crash shield for a 4-hour macro window only works when tran
 
 ---
 
+## Key Design Notes
+
+- **Protects Through Flash Wicks (`Price drops → Shield triggers → Payout buffers margin → Perp survives the bounce`):** Unlike a stop-loss that sells you out at the bottom, ShieldPerp keeps your leveraged Perp open and injects a fixed payout when spot hits your drop threshold to replenish your margin buffer.
+- **Vault-Capped LP Safety:** Each shield pool locks collateral inside its own isolated Vault PDA (strictly capped solvency), adjusts tail odds automatically (`initial_tail_skew_e6`), and uses `30 bps` fees (`0 bps` for World ID verified humans) to compensate LPs.
+- **Fast Touch Triggers + v2 Roadmap:** Built on Gaussian `pm-AMM` pricing (`L * sqrt(T - t)`) with Pyth staleness checks; v2 expands into full intra-block touch settlement and mainnet liquidity.
+
+---
+
 ## Architecture & On-Chain Flow
 
 ```mermaid
